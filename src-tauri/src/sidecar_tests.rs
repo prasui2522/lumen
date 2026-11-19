@@ -557,3 +557,75 @@ fn a2_preview_entry_has_no_polling() {
     assert!(PREVIEW_ENTRY.contains("new ResizeObserver(queueBoxes)"));
     assert!(PREVIEW_ENTRY.contains("requestAnimationFrame("));
 }
+
+// ---- S4: Windows tree kill and node_modules link fallback (the decision parts, run on every OS) ----
+
+#[test]
+fn s4_taskkill_kills_the_whole_tree_by_force() {
+    let want: Vec<String> = ["/T", "/F", "/PID", "4242"].iter().map(|s| s.to_string()).collect();
+    assert_eq!(taskkill_args(4242, KillHow::Soft), Some(want.clone()));
+    assert_eq!(taskkill_args(4242, KillHow::Hard), Some(want));
+    // never Idle (0), System (4), or a bogus pid
+    for pid in [-7, 0, 1, 4] {
+        assert_eq!(taskkill_args(pid, KillHow::Hard), None, "{pid}");
+    }
+    assert!(taskkill_args(5, KillHow::Hard).is_some());
+}
+
+#[test]
+fn s4_system32_tools_by_absolute_path() {
+    let p = system32_exe(Some(r"C:\Windows"), "taskkill.exe");
+    assert_eq!(p, Path::new(r"C:\Windows").join("System32").join("taskkill.exe"));
+    assert!(p.starts_with(r"C:\Windows"));
+    assert_eq!(system32_exe(Some("  "), "cmd.exe"), PathBuf::from("cmd.exe"));
+    assert_eq!(system32_exe(None, "cmd.exe"), PathBuf::from("cmd.exe"));
+    assert_eq!(CREATE_NO_WINDOW, 0x0800_0000);
+}
+
+#[test]
+fn s4_junction_command_line_quotes_and_refuses() {
+    let l = r"C:\Users\pra sui\AppData\Local\Lumen\ws\node_modules";
+    let t = r"C:\Users\pra sui\AppData\Local\Lumen\deps\ab12\node_modules";
+    assert_eq!(mklink_junction_cmdline(l, t).unwrap(), format!("/D /C mklink /J \"{l}\" \"{t}\""));
+    // verbatim prefix dropped; & and ^ are literal inside the quotes
+    assert_eq!(
+        mklink_junction_cmdline(r"\\?\C:\a b\nm", r"C:\x&y^z\nm").unwrap(),
+        "/D /C mklink /J \"C:\\a b\\nm\" \"C:\\x&y^z\\nm\""
+    );
+    for bad in [r#"C:\a"b"#, r"C:\100%\nm", "C:\\a\nb", "", r"\\server\share\nm", r"\\?\UNC\server\share"] {
+        let e = mklink_junction_cmdline(bad, t).unwrap_err();
+        assert!(e.contains("junction"), "{bad:?}: {e}");
+        let e = mklink_junction_cmdline(l, bad).unwrap_err();
+        assert!(e.contains("junction"), "{bad:?}: {e}");
+    }
+}
+
+#[test]
+fn s4_link_fallback_order_and_thai_error() {
+    use std::cell::Cell;
+    // symlink works: junction never runs
+    let ran = Cell::new(false);
+    let r = link_first_ok(vec![
+        (LinkKind::Symlink, Box::new(|| Ok(()))),
+        (LinkKind::Junction, Box::new(|| { ran.set(true); Ok(()) })),
+    ]);
+    assert_eq!(r, Ok(LinkKind::Symlink));
+    assert!(!ran.get());
+    // symlink refused (no Developer Mode): the junction is made
+    let r = link_first_ok(vec![
+        (LinkKind::Symlink, Box::new(|| Err("A required privilege is not held by the client. (os error 1314)".into()))),
+        (LinkKind::Junction, Box::new(|| Ok(()))),
+    ]);
+    assert_eq!(r, Ok(LinkKind::Junction));
+    // both fail: one Thai error, the UI prefix, both causes, the fix, and no ": " after the prefix
+    let e = link_first_ok(vec![
+        (LinkKind::Symlink, Box::new(|| Err("A required privilege is not held by the client. (os error 1314)".into()))),
+        (LinkKind::Junction, Box::new(|| Err("Local NTFS volumes are required to complete the operation: x".into()))),
+    ])
+    .unwrap_err();
+    let rest = e.strip_prefix("ลิงก์ node_modules ไม่สำเร็จ: ").expect(&e);
+    assert!(!rest.contains(": "), "{e}");
+    assert!(rest.contains("สร้าง symlink ไม่ได้ (A required privilege is not held by the client. (os error 1314))"), "{e}");
+    assert!(rest.contains(" และ สร้าง junction ไม่ได้ (Local NTFS volumes are required to complete the operation - x)"), "{e}");
+    assert!(rest.contains("Developer Mode") && rest.contains("NTFS"), "{e}");
+}

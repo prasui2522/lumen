@@ -392,7 +392,50 @@ fn kill_group(pgid: i32, how: KillHow) {
     }
 }
 
-#[cfg(not(unix))]
+/// S4 (Windows): `taskkill` arguments that take down the whole tree rooted at `pid`. Windows has no SIGTERM for a
+/// console tree (taskkill without /F only posts WM_CLOSE, which bun / node / esbuild ignore, so it would only add the
+/// STOP_KILL_AFTER wait), so Soft and Hard both force-kill the tree. pid 0 (Idle) and 4 (System) are never ours,
+/// like the unix `pgid <= 1` guard.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn taskkill_args(pid: i32, how: KillHow) -> Option<Vec<String>> {
+    if pid <= 4 {
+        return None;
+    }
+    let _ = how;
+    Some(vec!["/T".into(), "/F".into(), "/PID".into(), pid.to_string()])
+}
+
+/// S4 (Windows): a System32 tool by absolute path under %SystemRoot% (no PATH lookup); the bare name only when
+/// %SystemRoot% is unset.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn system32_exe(system_root: Option<&str>, name: &str) -> PathBuf {
+    match system_root.map(str::trim).filter(|r| !r.is_empty()) {
+        Some(r) => Path::new(r).join("System32").join(name),
+        None => PathBuf::from(name),
+    }
+}
+
+/// Windows `CREATE_NO_WINDOW`: taskkill / cmd run without flashing a console window.
+#[cfg_attr(not(windows), allow(dead_code))]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+#[cfg(windows)]
+fn kill_group(pgid: i32, how: KillHow) {
+    use std::os::windows::process::CommandExt;
+    let Some(args) = taskkill_args(pgid, how) else {
+        return;
+    };
+    let exe = system32_exe(std::env::var("SystemRoot").ok().as_deref(), "taskkill.exe");
+    let _ = Command::new(exe)
+        .args(&args)
+        .creation_flags(CREATE_NO_WINDOW)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+}
+
+#[cfg(not(any(unix, windows)))]
 fn kill_group(_pgid: i32, _how: KillHow) {}
 
 pub fn pss_kb(pid: u32) -> u64 {
@@ -1373,9 +1416,86 @@ fn link_node_modules(ws: &Path, target: &Path) -> Result<(), String> {
     }
     #[cfg(windows)]
     {
-        std::os::windows::fs::symlink_dir(target, &link).map_err(|e| {
-            format!("ลิงก์ node_modules ไม่สำเร็จ: {e}")
-        })?;
+        // S4: a symlink needs Developer Mode or admin rights; a junction needs neither, but its target must be on a
+        // local NTFS volume (another local drive works, a network share does not).
+        link_first_ok(vec![
+            (
+                LinkKind::Symlink,
+                Box::new(|| std::os::windows::fs::symlink_dir(target, &link).map_err(|e| e.to_string())),
+            ),
+            (LinkKind::Junction, Box::new(|| make_junction(&link, target))),
+        ])?;
+    }
+    Ok(())
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(not(windows), allow(dead_code))]
+enum LinkKind {
+    Symlink,
+    Junction,
+}
+
+type LinkAttempt<'a> = (LinkKind, Box<dyn FnOnce() -> Result<(), String> + 'a>);
+
+/// S4: try the ways of linking node_modules in order; the first that works wins and the rest never run. When all
+/// fail, one Thai error under the "ลิงก์ node_modules ไม่สำเร็จ" prefix (the UI translates the prefix) names each
+/// failure and the fix. No ": " inside the detail, so the UI still splits the prefix off.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn link_first_ok(attempts: Vec<LinkAttempt<'_>>) -> Result<LinkKind, String> {
+    let mut errs = Vec::new();
+    for (kind, run) in attempts {
+        match run() {
+            Ok(()) => return Ok(kind),
+            Err(e) => {
+                let what = match kind {
+                    LinkKind::Symlink => "สร้าง symlink ไม่ได้",
+                    LinkKind::Junction => "สร้าง junction ไม่ได้",
+                };
+                errs.push(format!("{what} ({})", e.trim().replace(": ", " - ")));
+            }
+        }
+    }
+    Err(format!(
+        "ลิงก์ node_modules ไม่สำเร็จ: {} — เปิด Developer Mode ของ Windows หรือย้ายโปรเจกต์ไปไว้บนไดรฟ์ NTFS แล้วลองใหม่",
+        errs.join(" และ ")
+    ))
+}
+
+/// S4 (Windows): the raw `cmd.exe` command line for a directory junction (`/D` skips AutoRun). Paths go in double
+/// quotes; a `\\?\` prefix is dropped (mklink does not take it); characters cmd would still reinterpret inside
+/// quotes (`"`, `%`) or that end the line are refused, as are UNC paths (a junction cannot point at a share).
+#[cfg_attr(not(windows), allow(dead_code))]
+fn mklink_junction_cmdline(link: &str, target: &str) -> Result<String, String> {
+    let clean = |p: &str| -> Result<String, String> {
+        let p = p.strip_prefix(r"\\?\").unwrap_or(p);
+        if p.is_empty() || p.starts_with(r"\\") || p.starts_with(r"UNC\") {
+            return Err(format!("ใช้ตำแหน่งนี้ทำ junction ไม่ได้ ({p})"));
+        }
+        if p.chars().any(|c| matches!(c, '"' | '%' | '\r' | '\n' | '\0')) {
+            return Err(format!("ชื่อโฟลเดอร์มีอักขระที่ใช้ทำ junction ไม่ได้ ({p})"));
+        }
+        Ok(p.to_string())
+    };
+    Ok(format!("/D /C mklink /J \"{}\" \"{}\"", clean(link)?, clean(target)?))
+}
+
+#[cfg(windows)]
+fn make_junction(link: &Path, target: &Path) -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
+    let line = mklink_junction_cmdline(&link.to_string_lossy(), &target.to_string_lossy())?;
+    let out = Command::new(system32_exe(std::env::var("SystemRoot").ok().as_deref(), "cmd.exe"))
+        .raw_arg(&line)
+        .creation_flags(CREATE_NO_WINDOW)
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| e.to_string())?;
+    if !out.status.success() {
+        let msg = String::from_utf8_lossy(&out.stderr).trim().to_string();
+        return Err(if msg.is_empty() { format!("mklink /J จบด้วยรหัส {:?}", out.status.code()) } else { msg });
+    }
+    if !link.is_dir() {
+        return Err("mklink /J บอกว่าสำเร็จ แต่ไม่พบโฟลเดอร์ลิงก์".into());
     }
     Ok(())
 }
