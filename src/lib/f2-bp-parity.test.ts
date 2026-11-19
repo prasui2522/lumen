@@ -29,6 +29,18 @@ const CHROME = findChrome();
 // F2.1 e: profiles that existed before this file ran (left by older runs) are not ours to judge here
 const BEFORE_F2C = new Set(readdirSync(tmpdir()).filter((d) => d.startsWith("f2c-")));
 const HAS_TPL_DEPS = existsSync(join(TPL, "node_modules", ".bin", "vite"));
+// S3: missing template deps FAIL the gate (they used to skip silently); WB_ALLOW_NO_TPL_DEPS=1 lets the template
+// tests skip on purpose, and says so.
+test("gate: the export template's node_modules is installed (WB_ALLOW_NO_TPL_DEPS=1 turns this into a reported skip)", () => {
+  if (HAS_TPL_DEPS) return;
+  const help = "export-templates/vite-react/node_modules is missing: run `bun install` in export-templates/vite-react; " +
+    "to skip the template tests on purpose set WB_ALLOW_NO_TPL_DEPS=1";
+  if (process.env.WB_ALLOW_NO_TPL_DEPS === "1") {
+    console.warn(`f2-bp-parity: SKIPPING the template tests (WB_ALLOW_NO_TPL_DEPS=1): ${help}`);
+    return;
+  }
+  throw new Error(`f2-bp-parity gate: ${help}`);
+});
 
 // leaf text → node id; "box" is probed as the parent of t2's element
 const MARKS: Record<string, string> = { หัวเรื่องปรับขนาด: "h", ข้อความจัดแนว: "t", ข้อความในกล่อง: "t2", ปุ่มตอบสนอง: "bt" };

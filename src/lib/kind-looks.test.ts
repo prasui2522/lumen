@@ -20,6 +20,10 @@ type Raw = { palette: Record<string, string>; kinds: Record<string, { extras: st
 const raw = looks as unknown as Raw;
 const golden = readFileSync(new URL("../../src-tauri/src/fixtures/a1/all-kinds.styles.css", import.meta.url), "utf8");
 
+/** S3: a real guard (styleToCss accepts null, rs() needs a style object). */
+function present<T>(v: T | null | undefined, what: string): asserts v is T {
+  if (v === null || v === undefined) throw new Error(`${what} must be a style object, got ${v}`);
+}
 /** What Phase6bView computes for a node root. */
 function rs(
   kind: string,
@@ -27,6 +31,7 @@ function rs(
   resolved: Parameters<typeof styleToCss>[0],
   opts: Parameters<typeof rootStyleFor>[3] = {},
 ) {
+  present(nodeStyle, "nodeStyle");
   return rootStyleFor(kind, styleToCss(resolved), explicitOf(styleToCss(nodeStyle), nodeStyle.borderColor !== undefined), opts) as Record<string, unknown>;
 }
 

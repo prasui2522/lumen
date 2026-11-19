@@ -2,7 +2,8 @@
 // T73 T74), and N7: the overflow segment shows "เลื่อน" selected for a stored `auto` AND `scroll`.
 // Skipped, and reported as skipped, ONLY when no headless Chromium is installed.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import type { Node, PageDocument } from "@/schema";
+import type { Node, NodeType, PageDocument } from "@/schema";
+import { kindLabel } from "@/lib/kind-label";
 import { placedDocument } from "@/lib/a25-doc";
 import { A2_KINDS_FOR_TEST, BODY, CSS, ENTRY } from "@/lib/a25-kinds.test";
 import { CHROME, bootBrowser, click, closeBrowser, openPage, press, rectOf, sleep, type Browser } from "@/lib/cdp-kit.test";
@@ -49,7 +50,11 @@ describe.skipIf(!CHROME)("A2.5 panel fields (real clicks and typing)", () => {
       await open(placedDocument(), k.type === "separator" ? "sep" : k.type === "skeleton" ? "skel" : k.type === "spinner" ? "spin" : k.type === "aspectRatio" ? "ratio" : k.type === "scrollArea" ? "scroll" : k.type === "buttonGroup" ? "group" : k.type);
       const t = await panelText();
       expect(t).toContain("องค์ประกอบ");
-      expect(t).toContain(k.type === "buttonGroup" ? "Button Group" : k.type === "aspectRatio" ? "Aspect Ratio" : k.type === "scrollArea" ? "Scroll Area" : k.tile.replace("เพิ่ม", ""));
+      // S3: the panel names the kind with its Thai label (kind-label.ts, default locale th) for all nine kinds,
+      // Aspect Ratio / Scroll Area / Button Group included (สัดส่วนภาพ / พื้นที่เลื่อน / กลุ่มปุ่ม)
+      const label = k.tile.replace(/^เพิ่ม/, "");
+      expect(label).toBe(kindLabel(k.type as NodeType, "th"));
+      expect({ type: k.type, has: t.includes(label) }).toEqual({ type: k.type, has: true });
     }
   });
 

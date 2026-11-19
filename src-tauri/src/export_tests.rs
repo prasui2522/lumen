@@ -25,6 +25,35 @@ fn temp_dir() -> PathBuf {
     d
 }
 
+/// S3: owns a temp folder and removes it on drop, so a test that panics still leaves nothing behind.
+struct TmpDir(PathBuf);
+impl Drop for TmpDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+impl std::ops::Deref for TmpDir {
+    type Target = Path;
+    fn deref(&self) -> &Path {
+        &self.0
+    }
+}
+
+#[test]
+fn s3_tmpdir_guard_removes_folder_even_on_panic() {
+    let seen = std::sync::Mutex::new(PathBuf::new());
+    let r = std::panic::catch_unwind(|| {
+        let d = TmpDir(temp_dir());
+        std::fs::write(d.join("x.txt"), b"x").unwrap();
+        *seen.lock().unwrap() = d.to_path_buf();
+        panic!("S3: simulated test failure inside a TmpDir");
+    });
+    assert!(r.is_err());
+    let p = seen.lock().unwrap().clone();
+    assert!(p.starts_with(std::env::temp_dir()) && p.file_name().is_some(), "{}", p.display());
+    assert!(!p.exists(), "{} survived the panic", p.display());
+}
+
 fn read_entry(z: &mut ZipArchive<std::fs::File>, name: &str) -> String {
     let mut s = String::new();
     z.by_name(name).unwrap().read_to_string(&mut s).unwrap();
@@ -256,7 +285,7 @@ fn f1_export_installs_and_builds_with_bun() {
         eprintln!("SKIP f1_export_installs_and_builds_with_bun: bun not found (set BUN or add it to PATH)");
         return;
     }
-    let dir = temp_dir();
+    let dir = TmpDir(temp_dir()); // S3: removed on drop, a failed assert or install included
     let (o, f) = plain();
     let zip = write_zip(&dir.join("site"), &rich(), &o, &f).unwrap();
     let proj = dir.join("proj");
@@ -271,7 +300,6 @@ fn f1_export_installs_and_builds_with_bun() {
             "EAI_AGAIN", "network", "offline", "Timeout", "UNABLE_TO_GET_ISSUER"];
         if net.iter().any(|k| msg.contains(k)) {
             eprintln!("SKIP f1_export_installs_and_builds_with_bun: bun install had no registry/cache:\n{msg}");
-            let _ = std::fs::remove_dir_all(&dir);
             return;
         }
         panic!("bun install failed:\n{msg}");
@@ -295,7 +323,6 @@ fn f1_export_installs_and_builds_with_bun() {
     let second = css_of(&proj); // dist/ and node_modules/.tmp/*.tsbuildinfo now exist
     assert_eq!(first.len(), second.len(), "CSS changed on rebuild: Tailwind scanned build output");
     assert!(first.len() < 20_000, "exported CSS grew to {} bytes (expected ~14.5 kB)", first.len());
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// S2: the Tier 1 bundle is byte-equal to the zip's generated files, and the zip never

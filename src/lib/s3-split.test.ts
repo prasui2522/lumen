@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { text } from "@/lib/messages";
+import { phrase } from "@/lib/phrases";
 
 const ROOT = join(import.meta.dir, "..", "..");
 
@@ -10,7 +12,11 @@ describe("S3 Split + A5 เปิดโฟลเดอร์", () => {
     expect(store).toMatch(/EditorMode = .*\| "split"/);
     const mode = readFileSync(join(ROOT, "src/components/editor/ModeSwitch.tsx"), "utf8");
     expect(mode).toContain('value="split"');
-    expect(mode).toContain("แยก");
+    // the Split label is the message key "split" (Thai แยก, English Split), rendered inside the split item
+    expect(mode).toMatch(/<ToggleGroupItem value="split"[^>]*>[\s\S]*?<span>\{t\("split"\)\}<\/span>/);
+    expect(mode).toContain("const t = useT();");
+    expect(text("th", "split")).toBe("แยก");
+    expect(text("en", "split")).toBe("Split");
     const page = readFileSync(join(ROOT, "src/pages/EditorPage.tsx"), "utf8");
     expect(page).toContain('mode === "split"');
     expect(page).toContain("<SplitStage");
@@ -32,10 +38,21 @@ describe("S3 Split + A5 เปิดโฟลเดอร์", () => {
 
   test("code-view has copy, open folder, tabs", () => {
     const src = readFileSync(join(ROOT, "src/components/editor/code-view.tsx"), "utf8");
-    expect(src).toContain("คัดลอกโค้ด");
-    expect(src).toContain("เปิดโฟลเดอร์");
-    expect(src).toContain("ยังไม่ได้ส่งออกโปรเจกต์");
+    // the labels go through the phrase table: Thai literal in p(...), each with an English entry
+    expect(src).toContain('{p("คัดลอกโค้ด")}');
+    expect(src).toContain('{p("เปิดโฟลเดอร์")}');
+    expect(src).toContain('p("ยังไม่ได้ส่งออกโปรเจกต์")');
     expect(src).toContain('invoke("open_export_folder"');
-    expect(src).toContain('aria-label="โค้ดโปรเจกต์ (Project code)"');
+    expect(src).toContain('aria-label={p("โค้ดโปรเจกต์ (Project code)")}');
+    const en: Record<string, string> = {
+      "คัดลอกโค้ด": "Copy code",
+      "เปิดโฟลเดอร์": "Open folder",
+      "ยังไม่ได้ส่งออกโปรเจกต์": "Project not exported yet",
+      "โค้ดโปรเจกต์ (Project code)": "Project code",
+    };
+    for (const [th, want] of Object.entries(en)) {
+      expect(phrase("th", th)).toBe(th);
+      expect(phrase("en", th)).toBe(want);
+    }
   });
 });

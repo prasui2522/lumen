@@ -4,6 +4,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ALERT_DIALOG_DEFAULT_TITLE, createNode, nodeDisplayName } from "./document-ops";
+import { phrase } from "./phrases";
 import { isTextField, shouldPreventSpaceScroll, type SpaceTarget } from "./canvas-space";
 import looks from "./kind-looks.json";
 
@@ -73,10 +74,24 @@ describe("D5 / Ruling 1 native select and input", () => {
 describe("D6 row editors have row-numbered aria-labels", () => {
   test("p6-mb-* / p6-href-* / p6-lt-* fields", () => {
     const p6 = src("components/editor/phase6b-props.tsx");
-    for (const l of ["ป้ายกำกับ แถว ${i + 1}", "ข้อความ แถว ${i + 1}", "ลิงก์ แถว ${i + 1}", "ชื่อเมนู ${i + 1}", "ป้ายกำกับ เมนู ${i + 1} แถว ${j + 1}", "ลิงก์ เมนู ${i + 1} แถว ${j + 1}"])
+    // S3: the labels go through the phrase table (Thai literal = the key, tr() gives English); each Thai word must
+    // have an English entry, so a label that is dropped from the table or from the source fails here.
+    const trCall = (th: string) => "${tr(\"" + th + "\")}";
+    for (const l of [
+      `${trCall("ป้ายกำกับ")} ${trCall("แถว")} \${i + 1}`,
+      `${trCall("ข้อความ")} ${trCall("แถว")} \${i + 1}`,
+      `${trCall("ลิงก์")} ${trCall("แถว")} \${i + 1}`,
+      `${trCall("ชื่อเมนู")} \${i + 1}`,
+      `${trCall("ป้ายกำกับ")} ${trCall("เมนู")} \${i + 1} ${trCall("แถว")} \${j + 1}`,
+      `${trCall("ลิงก์")} ${trCall("เมนู")} \${i + 1} ${trCall("แถว")} \${j + 1}`,
+    ])
       expect(p6).toContain(`ariaLabel={\`${l}\`}`);
+    for (const th of ["ป้ายกำกับ", "ข้อความ", "ลิงก์", "ชื่อเมนู", "เมนู", "แถว"]) {
+      expect(phrase("th", th)).toBe(th);
+      expect({ th, en: phrase("en", th) }).not.toEqual({ th, en: th });
+    }
     // F2.1 d: both row editors (p6-mb-* and p6-href-*) carry their own 'ป้ายกำกับ แถว N'
-    expect(p6.split("ariaLabel={`ป้ายกำกับ แถว ${i + 1}`}").length - 1).toBe(2);
+    expect(p6.split('ariaLabel={`${tr("ป้ายกำกับ")} ${tr("แถว")} ${i + 1}`}').length - 1).toBe(2);
     expect(src("components/editor/style/TextPropField.tsx")).toContain("aria-label={ariaLabel}");
     expect(src("components/editor/style/HrefField.tsx")).toContain("aria-label={ariaLabel}");
   });

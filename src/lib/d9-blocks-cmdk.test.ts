@@ -4,6 +4,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { text } from "@/lib/messages";
 
 const ROOT = join(import.meta.dir, "..", "..");
 
@@ -18,8 +19,12 @@ describe("D9 command palette + palette deprecation", () => {
     expect(src).not.toContain('from "@/lib/templates"');
     expect(src).not.toContain('from "@/lib/blocks"');
     expect(src).not.toContain("heading=\"เทมเพลต\"");
-    // Single บล็อก group
-    expect(src.match(/heading="บล็อก"/g)?.length).toBe(1);
+    expect(src).not.toContain('tr("templates")');
+    // Single บล็อก group: the heading is the message key "blocks" (Thai บล็อก, English Blocks), used exactly once
+    expect(src.match(/heading=\{tr\("blocks"\)\}/g)?.length).toBe(1);
+    expect(src).toContain("const tr = useT();");
+    expect(text("th", "blocks")).toBe("บล็อก");
+    expect(text("en", "blocks")).toBe("Blocks");
   });
 
   test("ElementPalette keeps บล็อก opener; drops เทมเพลต dropdown", () => {

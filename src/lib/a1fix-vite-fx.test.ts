@@ -6,7 +6,7 @@
 // without the template's node_modules.
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { extname, join } from "node:path";
 import { nodeFx } from "../../export-templates/vite-react/src/lib/style";
@@ -57,6 +57,18 @@ function findChrome(): string | null {
 }
 const CHROME = findChrome();
 const HAS_TPL_DEPS = existsSync(join(TPL, "node_modules", ".bin", "vite"));
+// S3: missing template deps FAIL the gate (they used to skip silently); WB_ALLOW_NO_TPL_DEPS=1 lets the template
+// tests skip on purpose, and says so.
+test("gate: the export template's node_modules is installed (WB_ALLOW_NO_TPL_DEPS=1 turns this into a reported skip)", () => {
+  if (HAS_TPL_DEPS) return;
+  const help = "export-templates/vite-react/node_modules is missing: run `bun install` in export-templates/vite-react; " +
+    "to skip the template tests on purpose set WB_ALLOW_NO_TPL_DEPS=1";
+  if (process.env.WB_ALLOW_NO_TPL_DEPS === "1") {
+    console.warn(`a1fix-vite-fx: SKIPPING the template tests (WB_ALLOW_NO_TPL_DEPS=1): ${help}`);
+    return;
+  }
+  throw new Error(`a1fix-vite-fx gate: ${help}`);
+});
 
 /* ---------------- minimal CDP client (own throw-away /tmp profile, always removed) ---------------- */
 type Cdp = { ev: (expr: string) => Promise<any>; s: (m: string, p?: object) => Promise<any> };
@@ -135,7 +147,7 @@ const mouse = (c: Cdp, type: string, x: number, y: number) =>
 /** Base, hover, press and reduced-motion / reduced-transparency snapshots of one render. */
 async function scenario(c: Cdp) {
   const out: Record<string, any> = { hoverMedia: await c.ev(`matchMedia('(hover:hover)').matches`) };
-  // diagnostics only (written to $TMPDIR/a1fx-last-result.json, not compared)
+  // diagnostics only (not compared)
   out.dom = await c.ev(`[...document.querySelectorAll('[data-wb-id]')].map(e=>e.outerHTML.slice(0,400))`);
   await mouse(c, "mouseMoved", 1270, 890);
   await Bun.sleep(400);
@@ -194,6 +206,10 @@ const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javas
 
 describe.skipIf(!CHROME || !HAS_TPL_DEPS)("A1 parity in real Chromium (CDP): static vs Tier 1 vs Vite export", () => {
   test("hover / press / reduced-motion / reduced-transparency computed styles match across the three renders", async () => {
+    // S3: this test used to leave $TMPDIR/a1fx-last-result.json behind; it must not write (or rewrite) it
+    const leak = join(tmpdir(), "a1fx-last-result.json");
+    const leakStamp = () => (existsSync(leak) ? statSync(leak).mtimeMs : -1);
+    const leakBefore = leakStamp();
     const dir = mkdtempSync(join(tmpdir(), "a1fxb-"));
     let server: ReturnType<typeof Bun.serve> | null = null;
     try {
@@ -235,7 +251,6 @@ describe.skipIf(!CHROME || !HAS_TPL_DEPS)("A1 parity in real Chromium (CDP): sta
         tier1: await scenario(await open(`${base}/tier1/preview.html`)),
         vite: await scenario(await open(`${base}/`)),
       }));
-      writeFileSync(join(tmpdir(), "a1fx-last-result.json"), JSON.stringify(res, null, 1));
       const s = res.static;
       expect(s.hoverMedia).toBe(true);
       // the static export itself does what the fixture asks
@@ -265,6 +280,7 @@ describe.skipIf(!CHROME || !HAS_TPL_DEPS)("A1 parity in real Chromium (CDP): sta
       server?.stop(true);
       rmSync(dir, { recursive: true, force: true });
     }
+    expect({ leak, mtime: leakStamp() }).toEqual({ leak, mtime: leakBefore });
   }, 300000);
 });
 

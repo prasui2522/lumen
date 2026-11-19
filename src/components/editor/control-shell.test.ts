@@ -8,12 +8,18 @@ import { DEFAULT_STYLES } from "@/schema";
 import { styleToCss } from "@/lib/style-css";
 
 type Css = Record<string, unknown>;
-const rootOf = (kind: "select" | "slider" | "progress" | "textarea", own: Parameters<typeof styleToCss>[0] = {}) =>
-  rootStyleFor(
+/** S3: a real guard (styleToCss accepts null, these helpers need a style object). */
+function present<T>(v: T | null | undefined, what: string): asserts v is T {
+  if (v === null || v === undefined) throw new Error(`${what} must be a style object, got ${v}`);
+}
+const rootOf = (kind: "select" | "slider" | "progress" | "textarea", own: Parameters<typeof styleToCss>[0] = {}) => {
+  present(own, "own");
+  return rootStyleFor(
     kind,
     styleToCss({ ...DEFAULT_STYLES[kind], ...own }),
     explicitOf(styleToCss(own), own.borderColor !== undefined),
   );
+};
 
 describe("A1.4b: leaf controls sit in a draggable wrapper (canvas only)", () => {
   test("defaults: wrapper is a block with the box; control is block, width 100%, no margin", () => {

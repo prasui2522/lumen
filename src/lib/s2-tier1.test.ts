@@ -32,6 +32,18 @@ function findChrome(): string | null {
 }
 const CHROME = findChrome();
 const HAS_TPL_DEPS = existsSync(join(TPL, "node_modules", ".bin", "vite"));
+// S3: missing template deps FAIL the gate (they used to skip silently); WB_ALLOW_NO_TPL_DEPS=1 lets the template
+// tests skip on purpose, and says so.
+test("gate: the export template's node_modules is installed (WB_ALLOW_NO_TPL_DEPS=1 turns this into a reported skip)", () => {
+  if (HAS_TPL_DEPS) return;
+  const help = "export-templates/vite-react/node_modules is missing: run `bun install` in export-templates/vite-react; " +
+    "to skip the template tests on purpose set WB_ALLOW_NO_TPL_DEPS=1";
+  if (process.env.WB_ALLOW_NO_TPL_DEPS === "1") {
+    console.warn(`s2-tier1: SKIPPING the template tests (WB_ALLOW_NO_TPL_DEPS=1): ${help}`);
+    return;
+  }
+  throw new Error(`s2-tier1 gate: ${help}`);
+});
 const HAS_RUNTIME = existsSync(join(RUNTIME_DIR, "preview.html"));
 
 describe("S2 protocol helpers", () => {
