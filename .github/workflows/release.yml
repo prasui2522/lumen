@@ -68,6 +68,13 @@ jobs:
       - name: Install frontend deps
         run: bun install --frozen-lockfile
 
+      - name: Type-check export template
+        working-directory: export-templates/vite-react
+        run: |
+          bun install --frozen-lockfile
+          bunx tsc --noEmit -p tsconfig.app.json
+          bunx tsc --noEmit -p tsconfig.node.json
+
       - name: Build (signed updater artifacts)
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}

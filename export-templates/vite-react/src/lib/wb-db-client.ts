@@ -6,6 +6,12 @@ import { isSupabaseBackend, supabaseConfig, supabaseQuery } from "@/lib/wb-db-su
 
 export type RowValues = Record<string, string | number | boolean | null>;
 
+/** `Omit` over each member of a union (plain `Omit` keeps only the shared keys and drops `tableId` etc.). */
+export type DistOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
+
+/** A request without its id (the client assigns `requestId`). */
+export type DbQueryInput = DistOmit<DbQueryRequest, "requestId">;
+
 export type DbQueryRequest =
   | { requestId: string; kind: "listMeta"; tableId: string }
   | { requestId: string; kind: "rows"; tableId: string }
@@ -17,7 +23,7 @@ export type DbQueryResult = {
   requestId: string;
   ok: boolean;
   error?: string;
-  model?: { version: number; tables: { id: string; name: string; columns: { id: string; name: string; label?: string }[]; primaryKey: string[]; foreignKeys: { id: string; columns: string[]; refTableId: string; refColumns: string[] }[] }[] };
+  model?: { version: number; tables: { id: string; name: string; columns: { id: string; name: string; label?: string; type: string; secret?: string | null }[]; primaryKey: string[]; foreignKeys: { id: string; columns: string[]; refTableId: string; refColumns: string[] }[] }[] };
   tableName?: string;
   columns?: { columnId: string; name: string; label: string }[];
   pkColumnId?: string;
@@ -63,7 +69,7 @@ export function acceptDbResult(data: unknown) {
   }
 }
 
-function previewQuery(req: Omit<DbQueryRequest, "requestId">): Promise<DbQueryResult> {
+function previewQuery(req: DbQueryInput): Promise<DbQueryResult> {
   const requestId = `q${++seq}`;
   return new Promise((resolve) => {
     pending.set(requestId, resolve);
@@ -77,7 +83,8 @@ function previewQuery(req: Omit<DbQueryRequest, "requestId">): Promise<DbQueryRe
   });
 }
 
-function localQuery(req: Omit<DbQueryRequest, "requestId"> & { requestId: string }): DbQueryResult {
+function localQuery(req: DbQueryRequest): DbQueryResult {
+  const requestId = req.requestId;
   const store = readLocal();
   const model = exportedModel;
   if (req.kind === "model") {
@@ -169,10 +176,11 @@ function localQuery(req: Omit<DbQueryRequest, "requestId"> & { requestId: string
       editPathPrefix: `/admin/${table.name}/edit`,
     };
   }
-  return { requestId: req.requestId, ok: true };
+  // Unknown kind (every known kind returned above).
+  return { requestId, ok: true };
 }
 
-export async function dbQuery(req: Omit<DbQueryRequest, "requestId">): Promise<DbQueryResult> {
+export async function dbQuery(req: DbQueryInput): Promise<DbQueryResult> {
   if (inPreview()) return previewQuery(req);
   const requestId = `q${++seq}`;
   if (isSupabaseBackend()) {
