@@ -15,7 +15,7 @@ import {
 import { effectiveSize, type DeviceId } from "@/lib/devices";
 import { useKindLabel } from "@/lib/kind-label";
 import { useDisplayLayerLabel } from "@/lib/layer-display";
-import { phrase, usePhrase } from "@/lib/phrases";
+import { phrase, usePhrase, usePhraseUnit } from "@/lib/phrases";
 import { useLocale } from "@/lib/locale";
 import {
   FONT_PRESETS,
@@ -1155,6 +1155,7 @@ function TablePropsEditor({
   locked: boolean;
 }) {
   const tr = usePhrase();
+  const unit = usePhraseUnit();
   const [open, setOpen] = useState(false);
   const mounted = useMountedOnce(open);
   const tableEditBtn = useRef<HTMLButtonElement>(null);
@@ -1174,7 +1175,7 @@ function TablePropsEditor({
         </Button>
       </FieldRow>
       <p className="text-[11px] text-muted-foreground">
-        {columns.length} {tr("คอลัมน์")} · {rows.length} {tr("แถว")}
+        {columns.length} {unit(columns.length, "คอลัมน์", "column", "columns")} · {rows.length} {unit(rows.length, "แถว", "row", "rows")}
         {headerRow ? tr(" · มีหัวตาราง") : ""}
         {striped ? tr(" · สลับสี") : ""}
         {caption?.trim() ? ` · ${caption.trim()}` : ""}

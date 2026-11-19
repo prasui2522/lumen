@@ -15,7 +15,15 @@ describe("app updater", () => {
     const conf = JSON.parse(readFileSync(join(ROOT, "src-tauri/tauri.conf.json"), "utf8"));
     expect(conf.bundle.createUpdaterArtifacts).toBe(true);
     expect(conf.plugins.updater.pubkey).toMatch(/^dW50cnVzdGVk/);
-    expect(conf.plugins.updater.endpoints[0]).toBe(UPDATER_ENDPOINT_TEMPLATE);
+    // S5: the repository is set in the source, exactly what CI's `sed s|OWNER/REPO|github.repository|` produces
+    const ciRewrite = UPDATER_ENDPOINT_TEMPLATE.split("OWNER/REPO").join("prasui2522/lumen");
+    expect(conf.plugins.updater.endpoints).toEqual([ciRewrite]);
+    expect(ciRewrite).toBe("https://github.com/prasui2522/lumen/releases/latest/download/latest.json");
+    expect(updaterEndpointConfigured(conf.plugins.updater.endpoints[0])).toBe(true);
+    // the signing key is untouched
+    expect(conf.plugins.updater.pubkey).toBe(
+      "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEM1ODMzMUFDODU3MEQ4NTgKUldSWTJIQ0ZyREdEeGZrOTJORk8xZEFFbTExMUVFb2VzODdXRGFFb0wrVzk3bFgyRHNGMXVkNUkK",
+    );
   });
 
   test("placeholder endpoint is detected until CI rewrites OWNER/REPO", () => {

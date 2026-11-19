@@ -3,14 +3,14 @@
  * Templates ship inside the binary (`include_bytes!`); a new app build is a
  * new template set for fresh exports. See docs/UPDATER.md.
  *
- * Local / pre-release builds keep `OWNER/REPO` in tauri.conf.json. CI replaces
- * it with `github.repository` on tag builds (`.github/workflows/release.yml`).
+ * tauri.conf.json points at github.com/prasui2522/lumen (S5), the same URL CI's `OWNER/REPO` →
+ * `github.repository` rewrite in `.github/workflows/release.yml` produces (that step is now a no-op, kept).
  */
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { getVersion } from "@tauri-apps/api/app";
 
-/** Must match `plugins.updater.endpoints[0]` until CI rewrites OWNER/REPO. */
+/** The placeholder shape; a build that still carries it reports "not configured". */
 export const UPDATER_ENDPOINT_TEMPLATE =
   "https://github.com/OWNER/REPO/releases/latest/download/latest.json";
 

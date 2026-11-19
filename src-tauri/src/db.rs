@@ -123,46 +123,143 @@ pub fn db_path(app_data_dir: &Path) -> PathBuf {
 
 const LEGACY_IDENTIFIER: &str = "com.webapp.builder";
 
-/// First launch after the identifier change: copy `web_builder.db` and the
-/// data folders from `com.webapp.builder` when `lumen.db` is not here yet.
+/// S5: present from the start of a legacy import until the last file is in place. A launch that finds it (with
+/// legacy data still there) retries the import; `lumen.db` alone, with no marker, means the import is done.
+pub const LEGACY_IMPORT_PENDING: &str = "legacy-import.pending";
+/// S5: import errors and outcomes, appended (the app has no console on Windows / macOS).
+pub const LEGACY_IMPORT_LOG: &str = "legacy-import.log";
+const LEGACY_FOLDERS: [&str; 3] = ["databases", "sites", "assets"];
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum LegacyImport {
+    NothingToImport,
+    AlreadyDone,
+    Imported,
+}
+
+/// First launch after the identifier change: copy the data folders and then `web_builder.db` from
+/// `com.webapp.builder`. The legacy folder is only read, never changed. Errors go to stderr and
+/// `legacy-import.log`; a failed import is retried on the next launch.
 pub fn import_legacy_app_data(app_data_dir: &Path) {
-    let dest_db = db_path(app_data_dir);
-    if dest_db.exists() {
-        return;
-    }
     let Some(parent) = app_data_dir.parent() else {
         return;
     };
     let legacy = parent.join(LEGACY_IDENTIFIER);
-    let legacy_db = legacy.join("web_builder.db");
-    if !legacy_db.is_file() {
-        return;
-    }
-    let _ = std::fs::create_dir_all(app_data_dir);
-    for suffix in ["", "-wal", "-shm"] {
-        let from = legacy.join(format!("web_builder.db{suffix}"));
-        if from.is_file() {
-            let _ = std::fs::copy(&from, app_data_dir.join(format!("lumen.db{suffix}")));
-        }
-    }
-    for folder in ["databases", "sites", "assets"] {
-        let from = legacy.join(folder);
-        let to = app_data_dir.join(folder);
-        if from.is_dir() && !to.exists() {
-            let _ = copy_dir_recursive(&from, &to);
-        }
+    match import_legacy_from(&legacy, app_data_dir, &|from, to| std::fs::copy(from, to).map(|_| ())) {
+        Ok(LegacyImport::Imported) => log_legacy_import(app_data_dir, &format!("imported from {}", legacy.display())),
+        Ok(_) => {}
+        Err(e) => log_legacy_import(app_data_dir, &format!("failed, will retry next launch: {e}")),
     }
 }
 
-fn copy_dir_recursive(from: &Path, to: &Path) -> std::io::Result<()> {
+fn log_legacy_import(app_data_dir: &Path, msg: &str) {
+    use std::io::Write;
+    eprintln!("[lumen] legacy import {msg}");
+    let _ = std::fs::create_dir_all(app_data_dir);
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(app_data_dir.join(LEGACY_IMPORT_LOG))
+    {
+        let _ = writeln!(f, "{} legacy import {msg}", now_iso());
+    }
+}
+
+/// One file copy (injectable so tests can fail a copy midway).
+pub(crate) type CopyFile<'a> = &'a dyn Fn(&Path, &Path) -> std::io::Result<()>;
+
+/// S5 import, in this order: marker, each folder (copied to `<name>.import-tmp`, then renamed), the DB files
+/// last (`-wal` / `-shm` before `lumen.db`, each through a temp file), marker removed. Anything already in the
+/// way (a fresh `lumen.db` the app opened after a failed attempt, an old folder) is renamed aside to
+/// `<name>.pre-import-<secs>`, never deleted. Only our own `.import-tmp` leftovers are removed.
+pub(crate) fn import_legacy_from(legacy: &Path, app_data_dir: &Path, copy: CopyFile<'_>) -> Result<LegacyImport, String> {
+    let legacy_db = legacy.join("web_builder.db");
+    if !legacy_db.is_file() {
+        return Ok(LegacyImport::NothingToImport);
+    }
+    let dest_db = db_path(app_data_dir);
+    let pending = app_data_dir.join(LEGACY_IMPORT_PENDING);
+    if dest_db.exists() && !pending.exists() {
+        return Ok(LegacyImport::AlreadyDone);
+    }
+    let io = |what: &str, p: &Path, e: std::io::Error| format!("{what} {}: {e}", p.display());
+    std::fs::create_dir_all(app_data_dir).map_err(|e| io("create", app_data_dir, e))?;
+    std::fs::write(&pending, b"legacy import in progress; removed when it completes\n")
+        .map_err(|e| io("write", &pending, e))?;
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    for suffix in ["", "-wal", "-shm"] {
+        let p = app_data_dir.join(format!("lumen.db{suffix}"));
+        if p.exists() {
+            set_aside(&p, stamp)?;
+        }
+    }
+    for folder in LEGACY_FOLDERS {
+        let from = legacy.join(folder);
+        if !from.is_dir() {
+            continue;
+        }
+        let to = app_data_dir.join(folder);
+        let tmp = app_data_dir.join(format!("{folder}.import-tmp"));
+        if tmp.exists() {
+            std::fs::remove_dir_all(&tmp).map_err(|e| io("remove", &tmp, e))?;
+        }
+        copy_dir_with(&from, &tmp, copy).map_err(|e| io("copy", &from, e))?;
+        if to.exists() {
+            set_aside(&to, stamp)?;
+        }
+        std::fs::rename(&tmp, &to).map_err(|e| io("rename", &tmp, e))?;
+    }
+    let mut placed: Vec<PathBuf> = Vec::new();
+    for suffix in ["-wal", "-shm", ""] {
+        let from = legacy.join(format!("web_builder.db{suffix}"));
+        if !from.is_file() {
+            continue;
+        }
+        let to = app_data_dir.join(format!("lumen.db{suffix}"));
+        let tmp = app_data_dir.join(format!("lumen.db{suffix}.import-tmp"));
+        let step = copy(&from, &tmp)
+            .map_err(|e| io("copy", &from, e))
+            .and_then(|_| std::fs::rename(&tmp, &to).map_err(|e| io("rename", &tmp, e)));
+        if let Err(e) = step {
+            // our own copies only: a -wal without its lumen.db must not meet a fresh DB next launch
+            let _ = std::fs::remove_file(&tmp);
+            for p in &placed {
+                let _ = std::fs::remove_file(p);
+            }
+            return Err(e);
+        }
+        placed.push(to);
+    }
+    std::fs::remove_file(&pending).map_err(|e| io("remove", &pending, e))?;
+    Ok(LegacyImport::Imported)
+}
+
+/// Rename `p` to `<name>.pre-import-<stamp>[-n]` next to it (never deletes).
+fn set_aside(p: &Path, stamp: u64) -> Result<PathBuf, String> {
+    let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let dir = p.parent().unwrap_or(Path::new("."));
+    let mut to = dir.join(format!("{name}.pre-import-{stamp}"));
+    let mut n = 1;
+    while to.exists() {
+        to = dir.join(format!("{name}.pre-import-{stamp}-{n}"));
+        n += 1;
+    }
+    std::fs::rename(p, &to).map_err(|e| format!("set aside {}: {e}", p.display()))?;
+    Ok(to)
+}
+
+fn copy_dir_with(from: &Path, to: &Path, copy: CopyFile<'_>) -> std::io::Result<()> {
     std::fs::create_dir_all(to)?;
     for entry in std::fs::read_dir(from)? {
         let entry = entry?;
         let dest = to.join(entry.file_name());
         if entry.file_type()?.is_dir() {
-            copy_dir_recursive(&entry.path(), &dest)?;
+            copy_dir_with(&entry.path(), &dest, copy)?;
         } else {
-            std::fs::copy(entry.path(), dest)?;
+            copy(&entry.path(), &dest)?;
         }
     }
     Ok(())
@@ -443,6 +540,10 @@ mod a21_tests;
 #[cfg(test)]
 #[path = "db_a22_tests.rs"]
 mod a22_tests;
+
+#[cfg(test)]
+#[path = "db_s5_tests.rs"]
+mod s5_tests;
 
 #[cfg(test)]
 mod tests {

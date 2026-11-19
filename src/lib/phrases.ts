@@ -580,7 +580,7 @@ const EN: Record<string, string> = {
   "วันนี้": "Today",
   "ไม่ถูกต้อง": "Invalid",
   "ค่าเริ่มต้นของ": "Default of",
-  "แถว": "rows",
+  "แถว": "row",
   "คู่กับ": "paired with",
   "ลบแล้ว": "Deleted",
   "แก้ไม่ได้ เป็นลำดับอัตโนมัติ:": "Cannot edit — auto sequence:",
@@ -700,6 +700,20 @@ export function phrase(locale: Locale, th: string): string {
 export function phraseCount(locale: Locale, n: number, thUnit: string, enUnit: string): string {
   if (locale === "th") return `พบ ${n} ${thUnit}`;
   return `${n} ${enUnit}`;
+}
+
+/** Count + unit: Thai has no plural, English follows `n` ("1 row", "5 rows"). */
+export function phraseUnit(locale: Locale, n: number, th: string, enOne: string, enMany: string): string {
+  if (locale === "th") return th;
+  return n === 1 ? enOne : enMany;
+}
+
+export function usePhraseUnit(): (n: number, th: string, enOne: string, enMany: string) => string {
+  const locale = useLocale();
+  return useCallback(
+    (n: number, th: string, enOne: string, enMany: string) => phraseUnit(locale, n, th, enOne, enMany),
+    [locale],
+  );
 }
 
 export function usePhrase(): (th: string) => string {

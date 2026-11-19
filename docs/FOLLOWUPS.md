@@ -199,3 +199,21 @@ None of these blocks A1.3. Each is a later decision or a known limit.
     5. **Low (Designer UX).** (a) เพิ่มหน้า + is `icon-sm` (28×28) in the pages header (2026-11-14); (b) Ctrl+K already has เพิ่มหน้า (`value="add-page"`), covered by `preview-chrome.test.ts`; (c) dark code-view selection / blur raised to ≥ 3:1 vs background (`#3a6499` / `#5a6274`) with tokens re-tuned for AA on those fills (2026-11-14).
     6. **Designer GUI checks (2026-11-14 / 2026-11-15).** Automated: `isSafeWbNavigatePath` parity, `followPreviewRoute` + marker parity, Vite `frameMessage` origin + sandbox (`preview-page-nav.test.ts`); Find/search-match ≥ 3:1 light+dark (`a3-hardening`); Preview is visitor-view (no `PreviewSelection` chrome; inert controls + page links); รันด้วย Vite shows **หยุด** beside the run button (`ViteRunButton` / `preview-sidecar.test.ts`). Live smoke in `tauri dev` remains optional Designer spot-check.
     7. **First public updater release (2026-11-15 / in progress).** GitHub remote public + signed Release workflow; endpoint rewritten from `OWNER/REPO` on tag build. `v0.1.1` run stalled on unsupported `macos-14` runner (Linux/Windows artifacts built). Workflow matrix fixed to `macos-latest` + `macos-15`; cancel stuck run; next successful publish needs a new tag after Lumen rename lands on `main` (see `docs/UPDATER.md`).
+
+99. **S-series audit fixes S1–S5 (2026-11-19).** S1 template types + template tsc gate; S2 headless Chromium installed (playwright-core 1.61.1, revision 1228) and a missing browser fails the gate (`WB_ALLOW_NO_CHROME=1` opts out); S3 stale i18n tests, test null guards, `TmpDir` drop guard, loud template-deps gate (`WB_ALLOW_NO_TPL_DEPS=1`), no `/tmp/a1fx-last-result.json`; S4 Windows tree kill (`taskkill /T /F`) and junction fallback for `node_modules`; S5 retryable legacy import (`legacy-import.pending` / `legacy-import.log`), updater endpoint set to `prasui2522/lumen`, English "row". Open items:
+    1. **Low.** `s2-tier1.test.ts` still passes quietly (a passing "SKIP" test with a warning) when `public/preview-runtime` is not built (`HAS_RUNTIME`). Give it the same fail-loud gate + opt-out as the template deps.
+    2. **Windows verification for S4 (user-run, not yet done).**
+        1. Normal user, Developer Mode off: รันด้วย Vite, then หยุด → Task Manager shows no `bun` / `node` / `esbuild` left, and no console window flashes; `dir` in the workspace shows `node_modules` as `<JUNCTION>`.
+        2. Developer Mode on: `node_modules` shows as `<SYMLINKD>`.
+        3. Project / app data on a FAT32 or exFAT drive: the Thai error naming both causes (symlink and junction) with the Developer Mode / NTFS hint.
+        4. A path with spaces and Thai characters: the junction is still created.
+        5. English UI: the error starts `Could not link node_modules:`.
+    3. **Known limits (S4).** `taskkill /T` follows parent pids, so a grandchild orphaned by an earlier crash (its parent already gone) is not reached. The orphan sweep (`kill_untracked`) reads Linux `/proc` and is a no-op on Windows.
+    4. **Info (S5).** `release.yml` "Point updater endpoint at this repository" is now a no-op (the source already names `prasui2522/lumen`); kept on purpose. `docs/UPDATER.md` still describes the `OWNER/REPO` placeholder in local builds.
+    5. **Windows review items (Designer, S4 accepted for Linux 2026-11-19).**
+        1. The orphan sweep is `/proc`-only, so it does not cover Windows.
+        2. No token re-check before `taskkill`: a reused PID could be killed (PID-reuse risk).
+        3. The `taskkill` exit status is ignored; consider a Job Object (`KILL_ON_JOB_CLOSE`) instead.
+        4. The junction path is untested on real Windows (see item 2 for the user-run checklist).
+        5. When `%SystemRoot%` is unset, the fallback is a bare `taskkill.exe` / `cmd.exe` (PATH lookup) with no full System32 path.
+    6. **Low (S5 legacy import, Designer 2026-11-19).** An import that fails midway can leave partial destination folders (`<name>.import-tmp`) until the retry; the next launch removes and redoes them.

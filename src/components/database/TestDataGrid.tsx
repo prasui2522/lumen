@@ -28,7 +28,7 @@ import {
 import { DB_TYPE_LABELS, type DbColumn, type DbTable } from "@/lib/db-model";
 import { displayOpenErrorText, displayRangeLabel, phraseIpcError } from "@/lib/ipc-error-i18n";
 import { useLocale } from "@/lib/locale";
-import { usePhrase } from "@/lib/phrases";
+import { phraseUnit, usePhrase } from "@/lib/phrases";
 import { useDbModelStore } from "@/lib/db-model-store";
 import { useProjectsStore } from "@/stores/projects-store";
 import { useEditorStore } from "@/stores/editor-store";
@@ -884,7 +884,7 @@ function Grid({
         >
           <FocusHandoff to={() => cellEl(active)} />
           <AlertDialogHeader>
-            <AlertDialogTitle>{tr("ลบ")} {selected.size} {tr("แถว")}</AlertDialogTitle>
+            <AlertDialogTitle>{tr("ลบ")} {selected.size} {phraseUnit(locale, selected.size, "แถว", "row", "rows")}</AlertDialogTitle>
             <AlertDialogDescription>{tr("ลบแล้วเลิกทำไม่ได้ ข้อมูลทดสอบไม่ได้อยู่ในประวัติการแก้ไข")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
