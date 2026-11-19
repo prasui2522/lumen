@@ -1,8 +1,8 @@
 // Shared kit for the real-Chromium behavioural tests (a241-n1-browser.test.ts, a25-*-browser.test.ts): find a headless
 // Chromium, drive it over the DevTools protocol with a minimal client (no new dependency), bundle a browser entry that
 // mounts the REAL editor components with `Bun.build`, and send real mouse / key input.
-// A test that uses it is skipped, and says so, ONLY when no headless Chromium is installed (CHROME_HEADLESS or
-// ~/.cache/ms-playwright/chromium_headless_shell-*).
+// Finding the browser: CHROME_HEADLESS or ~/.cache/ms-playwright/chromium_headless_shell-*. A missing browser FAILS the
+// full gate (the "cdp-kit" gate test below); only WB_ALLOW_NO_CHROME=1 lets the browser tests skip, and they say so.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -199,9 +199,38 @@ export const recordEvents = (cdp: Cdp) =>
   cdp.eval(`(()=>{window.__ev=[];for(const t of ['mousedown','dragstart'])document.addEventListener(t,e=>{const n=e.target.closest&&e.target.closest('[data-node-id]');window.__ev.push(t+':'+(n?n.dataset.nodeId:'-'))},true);return 1})()`);
 
 import { describe, expect, test } from "bun:test";
+/** S2: a missing browser is a gate FAILURE, not a silent skip. Opt out only on purpose (a machine with no Chromium). */
+export const ALLOW_NO_CHROME = process.env.WB_ALLOW_NO_CHROME === "1";
+const NO_CHROME_HELP =
+  "no headless Chromium: run `node node_modules/playwright-core/cli.js install chromium-headless-shell` " +
+  "(or set CHROME_HEADLESS); to skip the real-browser tests on purpose set WB_ALLOW_NO_CHROME=1";
+/** Files that keep their own copy of findChrome(); the copies must search exactly where this one does. */
+const FIND_CHROME_COPIES = [
+  "a2-mediums", "a241-n1-browser", "f2-bp-parity", "a24-render", "a1fix-vite-fx", "s2-tier1", "d10-preview-scroll",
+];
+const findChromeBody = (text: string) => {
+  const m = /function findChrome\(\): string \| null \{[\s\S]*?\n\}\n/.exec(text);
+  return m ? m[0].replace(/^export /, "") : null;
+};
 describe("cdp-kit", () => {
-  test("finds a headless Chromium or reports none (the browser tests skip, and say so, ONLY then)", () => {
-    expect(CHROME === null || typeof CHROME === "string").toBe(true);
-    console.log(CHROME ? `cdp-kit: ${CHROME}` : "cdp-kit: NO headless Chromium found, the real-browser tests are skipped");
+  test("gate: a headless Chromium is installed and runs (WB_ALLOW_NO_CHROME=1 turns this into a reported skip)", () => {
+    if (!CHROME) {
+      if (ALLOW_NO_CHROME) {
+        console.warn(`cdp-kit: SKIPPING the real-browser tests (WB_ALLOW_NO_CHROME=1): ${NO_CHROME_HELP}`);
+        return;
+      }
+      throw new Error(`cdp-kit gate: ${NO_CHROME_HELP}`);
+    }
+    const v = spawnSync(CHROME, ["--version"], { encoding: "utf8", timeout: 20000 });
+    if (v.status !== 0) throw new Error(`cdp-kit gate: ${CHROME} does not run (status ${v.status}): ${(v.stderr || String(v.error ?? "")).trim() || "no output"}`);
+    console.log(`cdp-kit: ${CHROME} (${v.stdout.trim()})`);
+  });
+  test("every findChrome() copy searches the same places as cdp-kit's (so the gate covers them all)", async () => {
+    const own = findChromeBody(await Bun.file(import.meta.path).text());
+    expect(own).not.toBeNull();
+    for (const f of FIND_CHROME_COPIES) {
+      const body = findChromeBody(await Bun.file(join(import.meta.dir, `${f}.test.ts`)).text());
+      expect({ f, body }).toEqual({ f, body: own });
+    }
   });
 });
