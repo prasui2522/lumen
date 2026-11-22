@@ -363,6 +363,9 @@ export function LayersPanel() {
         {rows.map((row) => {
             const Icon = ICONS[row.type] ?? Square;
             const selected = selectedNodeId === row.id;
+            // FOLLOWUPS item 1 (S8): a locked row dims its CONTENT only. Opacity on the row itself also dimmed
+            // its focus ring (~2.37:1); the ring and the selected bar stay at full strength.
+            const dim = row.locked ? "opacity-60" : undefined;
             return (
               <ContextMenu key={row.id}>
                 <ContextMenuTrigger asChild>
@@ -373,11 +376,11 @@ export function LayersPanel() {
                     role="option"
                     aria-selected={selected}
                     tabIndex={row.id === entryId ? 0 : -1}
+                    data-locked={row.locked || undefined}
                     className={cn(
                       "relative flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] outline-none hover:bg-sidebar-accent/60 focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-ring",
                       selected &&
                         "bg-sidebar-accent text-sidebar-accent-foreground shadow-[inset_2px_0_0_var(--sidebar-primary)] hover:bg-sidebar-accent",
-                      row.locked && "opacity-60",
                     )}
                     style={{ paddingLeft: 8 + row.depth * INDENT }}
                     title={kindOf(row.type)}
@@ -392,11 +395,11 @@ export function LayersPanel() {
                         style={{ left: 15, width: row.depth * INDENT, backgroundImage: GUIDE }}
                       />
                     ) : null}
-                    <Icon className="size-3.5 shrink-0 text-muted-foreground" />
-                    <span className="truncate">{showLabel(row.label, row.type)}</span>
+                    <Icon className={cn("size-3.5 shrink-0 text-muted-foreground", dim)} />
+                    <span className={cn("truncate", dim)}>{showLabel(row.label, row.type)}</span>
                     {row.locked ? (
                       <>
-                        <Lock aria-hidden className="ml-auto size-3 shrink-0 text-muted-foreground" />
+                        <Lock aria-hidden className={cn("ml-auto size-3 shrink-0 text-muted-foreground", dim)} />
                         <span className="sr-only">{p("(ล็อก)")}</span>
                       </>
                     ) : null}

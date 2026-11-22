@@ -2,7 +2,11 @@
 
 Small items found during reviews that are deliberately **not** fixed in the slice that found them. Pick them up in a later polish slice.
 
-## Next polish round — item 1 (do first; not fixed yet)
+## Next polish round — item 1 — FIXED in S8 (2026-11-22)
+
+**Fixed in S8:** fix option (a). The row keeps full opacity, and only its content (label, icon, lock icon; page name and path) gets `opacity-60`. `LayersPanel.tsx` / `PagesPanel.tsx` rows also carry `data-locked`. Measured in real Chromium with the app's compiled CSS (`s8-focus-ring-browser.test.ts`), the ring vs the row / panel went from 2.24:1 to **4.07:1** in light and from 3.52:1 to **7.65:1** in dark. On a selected locked row it went from 2.13:1 to **3.64:1** in light and from 3.01:1 to **5.68:1** in dark. The original note follows.
+
+**Low (S8):** a darker light-theme focus ring would add margin on the selected locked row (3.64:1, passes 3:1).
 
 **Locked page and layer rows dim the focus ring.** The whole row gets `opacity-60` when locked, so the 2px keyboard focus ring is dimmed with it (measured ~2.37:1 in light, below the 3:1 non-text minimum).
 
@@ -150,7 +154,7 @@ None of these blocks A1.3. Each is a later decision or a known limit.
     1. Vite template: group corners (buttonGroup first / middle / last radius) and the per-breakpoint scrollArea axis rule (N2) are still static-only. Use fixtures `a2/a23-bp-corners` and `a2/a24-scroll-bp` as parity fixtures.
     2. Add a no-props all-kinds computed-style parity test (static vs Vite, headless Chromium) with an explicit allowed-difference list, and align the heading / text / button / line-height / font defaults through ONE shared base-defaults source used by both renderers (today the parity test compares only the properties a node sets, which hides real base differences).
     3. The table region (`.t-tablewrap`, role=region) should be a Tab stop only when it actually overflows (today it is always `tabindex=0`).
-    4. The panel focus ring (`focus-visible:ring-*`, a box-shadow) needs an outline fallback in forced colours (`@media (forced-colors:active)`), where box-shadows are dropped.
+    4. **Fixed in S8 (2026-11-22):** `src/index.css` now ends with an unlayered `@media (forced-colors: active) { :focus-visible { outline: solid 2px Highlight } }`, checked with Chromium forced-colors emulation in `s8-focus-ring-browser.test.ts` (shadcn Button, locked layer and page rows). Was: the panel focus ring (`focus-visible:ring-*`, a box-shadow) needs an outline fallback in forced colours (`@media (forced-colors:active)`), where box-shadows are dropped.
     5. (Designer B0 pass, 2026-11-05) Vite vs static base looks still differ: button padding and display, buttonGroup height and corners, aspectRatio. Align them with the shared base-defaults source of 92.2.
     6. (Designer B0.2 pass, 2026-11-05) a23 segment label 'หนึ่ง' bottom corners still wrong in Vite.
     7. (Designer B0.2) A checkbox inside a field: aria-describedby wiring, 16 vs 14px, full width — Vite vs static.

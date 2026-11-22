@@ -203,6 +203,8 @@ export function PagesPanel() {
           const selected = page.id === currentId;
           const locked = pageLocked(page.id);
           const isHome = index === 0;
+          // FOLLOWUPS item 1 (S8): a locked row dims its CONTENT only, never the row that owns the focus ring.
+          const dim = locked ? "opacity-60" : undefined;
           return (
             <div key={page.id} className="flex items-center gap-0.5">
               <ContextMenu>
@@ -214,16 +216,16 @@ export function PagesPanel() {
                     }}
                     role="option"
                     aria-selected={selected}
+                    data-locked={locked || undefined}
                     className={cn(
                       "flex h-7 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left text-[13px] outline-none hover:bg-sidebar-accent/60 focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-ring",
                       selected &&
                         "bg-sidebar-accent text-sidebar-accent-foreground shadow-[inset_2px_0_0_var(--sidebar-primary)]",
-                      locked && "opacity-60",
                     )}
                     onClick={() => switchPage(page.id)}
                   >
-                    <span className="truncate font-medium">{showLabel(page.name)}</span>
-                    <span className="ml-auto truncate text-[11px] text-muted-foreground">{page.path}</span>
+                    <span className={cn("truncate font-medium", dim)}>{showLabel(page.name)}</span>
+                    <span className={cn("ml-auto truncate text-[11px] text-muted-foreground", dim)}>{page.path}</span>
                   </button>
                 </ContextMenuTrigger>
                 <ContextMenuContent className="min-w-44" onCloseAutoFocus={onMenuCloseAutoFocus}>

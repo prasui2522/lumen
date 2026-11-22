@@ -345,3 +345,17 @@
     outline: 2px solid transparent;
     box-shadow: 0 0 0 2px var(--popover), 0 0 0 4px var(--foreground);
 }
+
+/*
+ * FOLLOWUPS 92.4 (S8): forced colours drop box-shadow, so every focus ring drawn with `focus-visible:ring-*`
+ * (or the two-tone .wb-cta-focus) vanished wherever the element also has `outline-none`. Every keyboard focus
+ * gets a real outline in a system colour instead. Unlayered on purpose: it beats Tailwind's layered
+ * `outline-none`. outline-offset is left to each element (the panel rows keep their inset ring).
+ */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline-style: solid;
+    outline-width: 2px;
+    outline-color: Highlight;
+  }
+}
