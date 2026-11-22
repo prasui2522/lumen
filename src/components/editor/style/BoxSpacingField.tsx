@@ -5,6 +5,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import type { BoxSpacing } from "@/schema";
 import { normalizeSpacing, type Sides } from "@/lib/document-ops";
 import { NumberField } from "@/components/editor/style/NumberField";
+import { usePhrase } from "@/lib/phrases";
 
 const SIDES: readonly { k: keyof Sides; label: string }[] = [
   { k: "t", label: "บน" },
@@ -47,6 +48,7 @@ export function useBoxSpacing({
   muted,
   labelledBy,
 }: Props) {
+  const tr = usePhrase();
   const [linked, setLinked] = useState(() => !sidesDiffer(value));
   useEffect(() => {
     if (sidesDiffer(value)) setLinked(false);
@@ -60,7 +62,7 @@ export function useBoxSpacing({
       <TooltipTrigger asChild>
         <Toggle
           size="sm"
-          aria-label="แยกแต่ละด้าน"
+          aria-label={tr("แยกแต่ละด้าน")}
           pressed={!linked}
           onPressedChange={(p) => setLinked(!p)}
           disabled={disabled}
@@ -69,7 +71,7 @@ export function useBoxSpacing({
           {linked ? <Link2 className="size-3.5" /> : <Unlink2 className="size-3.5" />}
         </Toggle>
       </TooltipTrigger>
-      <TooltipContent>แยกแต่ละด้าน</TooltipContent>
+      <TooltipContent>{tr("แยกแต่ละด้าน")}</TooltipContent>
     </Tooltip>
   );
 
@@ -101,14 +103,14 @@ export function useBoxSpacing({
       className="grid grid-cols-4 gap-1"
       role="group"
       aria-labelledby={labelledBy}
-      aria-label={labelledBy ? undefined : label}
+      aria-label={labelledBy ? undefined : tr(label)}
     >
       {SIDES.map(({ k, label: sl }) => (
         <div key={k} className="min-w-0">
-          <div className="mb-0.5 text-center text-[11px] text-muted-foreground">{sl}</div>
+          <div className="mb-0.5 text-center text-[11px] text-muted-foreground">{tr(sl)}</div>
           <NumberField
             id={`${id}-${k}`}
-            ariaLabel={`${label} ${sl}`}
+            ariaLabel={`${tr(label)} ${tr(sl)}`}
             value={n?.[k]}
             min={min}
             max={max}

@@ -137,7 +137,7 @@ export function HrefField({ id, value, disabled, onCommit, label, className, ari
               className="h-8 border-b border-border bg-transparent px-2.5 text-xs outline-none placeholder:text-muted-foreground"
             />
             <Command.List className="scrollbar-thin max-h-60 overflow-auto p-1">
-              <Command.Empty className="py-4 text-center text-xs text-muted-foreground">ไม่พบหน้า</Command.Empty>
+              <Command.Empty className="py-4 text-center text-xs text-muted-foreground">{tr("ไม่พบหน้า")}</Command.Empty>
               {pages.map((p) => (
                 <Command.Item
                   key={p.id}

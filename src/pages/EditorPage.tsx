@@ -29,6 +29,8 @@ import { useSaveShortcut } from "@/lib/use-save-shortcut";
 import { titleBlurShouldSave } from "@/lib/project-title";
 import { evaluatePagePerf } from "@/lib/page-perf-watch";
 import { useSidecarSession } from "@/lib/preview-sidecar";
+import { usePhrase } from "@/lib/phrases";
+import { useT } from "@/lib/messages";
 
 function errMessage(e: unknown): string {
   if (typeof e === "string") return e;
@@ -74,6 +76,9 @@ const ViteErrorBanner = lazyNamed(() =>
 let allowUnload = false;
 
 export function EditorPage() {
+  const tr = usePhrase();
+  // S9: "ปิด" here is a Close button; the phrase table maps "ปิด" to "Off" (a switch state), so use the keyed message.
+  const msg = useT();
   const { projectId } = useParams<{ projectId: string }>();
   const navigate = useNavigate();
 
@@ -411,7 +416,7 @@ export function EditorPage() {
         >
           <span>{error}</span>
           <Button type="button" variant="ghost" size="sm" onClick={clearError}>
-            ปิด
+            {msg("close")}
           </Button>
         </div>
       ) : null}
@@ -432,7 +437,7 @@ export function EditorPage() {
                   className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground"
                 >
                   <Spinner className="size-4" aria-hidden />
-                  กำลังโหลดฐานข้อมูล…
+                  {tr("กำลังโหลดฐานข้อมูล…")}
                 </div>
               }
             >
@@ -440,7 +445,7 @@ export function EditorPage() {
             </Suspense>
           ) : (
             <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
-              กำลังเปิดโปรเจกต์…
+              {tr("กำลังเปิดโปรเจกต์…")}
             </div>
           )}
         </div>
@@ -452,7 +457,7 @@ export function EditorPage() {
             <PreviewStage />
           ) : (
             <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
-              กำลังเปิดโปรเจกต์…
+              {tr("กำลังเปิดโปรเจกต์…")}
             </div>
           )}
         </div>
@@ -466,7 +471,7 @@ export function EditorPage() {
                   className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground"
                 >
                   <Spinner className="size-4" aria-hidden />
-                  กำลังโหลดโค้ด…
+                  {tr("กำลังโหลดโค้ด…")}
                 </div>
               }
             >
@@ -474,7 +479,7 @@ export function EditorPage() {
             </Suspense>
           ) : (
             <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
-              กำลังเปิดโปรเจกต์…
+              {tr("กำลังเปิดโปรเจกต์…")}
             </div>
           )}
         </div>
@@ -495,7 +500,7 @@ export function EditorPage() {
                         <DesignCanvas />
                       ) : (
                         <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
-                          กำลังเปิดโปรเจกต์…
+                          {tr("กำลังเปิดโปรเจกต์…")}
                         </div>
                       )}
                     </main>

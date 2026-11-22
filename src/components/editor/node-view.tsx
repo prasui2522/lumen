@@ -24,6 +24,8 @@ import {
   resolvedStyle,
 } from "@/schema";
 import { cn } from "@/lib/utils";
+import type { Locale } from "@/lib/locale";
+import { phrase, usePhrase } from "@/lib/phrases";
 import { setDragPayload } from "@/lib/drag-session";
 import { isContentLocked, nodeText, textPropKey } from "@/lib/document-ops";
 import {
@@ -72,6 +74,11 @@ export type NodeViewContext = {
   onStartEdit?: (nodeId: string) => void;
   /** `refocus`: Esc/Enter commit → return focus to the canvas. */
   onCommitEdit?: (nodeId: string, text: string, refocus: boolean) => void;
+  /**
+   * S9: UI language for the canvas-only notes renderNode draws (it is not a component, so no hook). Part of ctx so a
+   * language switch gives the memoised NodeView a new ctx. Omitted = Thai.
+   */
+  locale?: Locale;
 };
 
 /** styleToCss + B7.3 `transition:none` when this node is force-displaying a state. */
@@ -569,7 +576,7 @@ function renderNode(ctx: NodeViewContext, node: Node, style: StyleProps, over: C
     case "command":
     case "contextMenu": {
       const items = node.props.items.length > 0 ? node.props.items : ["รายการ"];
-      const note = node.props.type === "command" ? "แบบจัดวาง ไม่กรองขณะพิมพ์" : "แบบจัดวาง ไม่ผูกกับคลิกขวา";
+      const note = phrase(ctx.locale ?? "th", node.props.type === "command" ? "แบบจัดวาง ไม่กรองขณะพิมพ์" : "แบบจัดวาง ไม่ผูกกับคลิกขวา");
       return (
         <div
           {...handlers}
@@ -597,7 +604,7 @@ function renderNode(ctx: NodeViewContext, node: Node, style: StyleProps, over: C
         >
           <strong>{node.props.title}</strong>
           <p>{node.props.message}</p>
-          <p>แบบจัดวาง ไม่เด้งเอง</p>
+          <p>{phrase(ctx.locale ?? "th", "แบบจัดวาง ไม่เด้งเอง")}</p>
         </div>
       );
     case "resizable":
@@ -605,7 +612,7 @@ function renderNode(ctx: NodeViewContext, node: Node, style: StyleProps, over: C
         <div
           {...handlers}
           data-node-type="resizable"
-          aria-label="แบ่งขนาด แบบจัดวาง"
+          aria-label={phrase(ctx.locale ?? "th", "แบ่งขนาด แบบจัดวาง")}
           className={cn(chrome, "relative")}
           style={canvasStyleToCss(ctx, node, style, { display: "flex", flexDirection: "row" })}
         >
@@ -645,6 +652,7 @@ function InlineEditor({
   style: CSSProperties;
   onDone: (text: string, refocus: boolean) => void;
 }) {
+  const tr = usePhrase();
   const ref = useRef<HTMLElement | null>(null);
   const done = useRef(false);
 
@@ -680,7 +688,7 @@ function InlineEditor({
     "data-node-id": node.id,
     "data-node-type": node.type,
     "data-editing": "",
-    "aria-label": "แก้ไขข้อความ",
+    "aria-label": tr("แก้ไขข้อความ"),
     className: "outline outline-2 outline-offset-[-1px] outline-sky-600",
     style,
     onBlur: () => finish(false),
@@ -791,9 +799,10 @@ function CanvasImage({
 }
 
 function EmptyDropHint() {
+  const tr = usePhrase();
   return (
     <div className="pointer-events-none flex min-h-16 items-center justify-center border border-dashed border-border/80 px-3 py-4 text-xs text-muted-foreground">
-      วางองค์ประกอบที่นี่
+      {tr("วางองค์ประกอบที่นี่")}
     </div>
   );
 }

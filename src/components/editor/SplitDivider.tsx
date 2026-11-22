@@ -13,12 +13,14 @@ import {
   useSplitSettings,
   type SplitDir,
 } from "@/lib/split-settings";
+import { usePhrase } from "@/lib/phrases";
 
 function ariaOrientation(dir: SplitDir): "vertical" | "horizontal" {
   return dir === "lr" ? "vertical" : "horizontal";
 }
 
 export function SplitDivider() {
+  const tr = usePhrase();
   const settings = useSplitSettings();
   const now = currentSplitSize(settings);
   const dir = settings.dir;
@@ -81,7 +83,7 @@ export function SplitDivider() {
       aria-valuemin={SPLIT_MIN}
       aria-valuemax={SPLIT_MAX}
       aria-valuenow={now}
-      aria-label="ปรับขนาดแผงแยก (Resize split)"
+      aria-label={tr("ปรับขนาดแผงแยก (Resize split)")}
       data-split-divider
       className={cn(
         "shrink-0 bg-border focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",

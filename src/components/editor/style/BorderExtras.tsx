@@ -21,6 +21,7 @@ import type {
   BorderSideStyle,
   StyleBreakpoint,
 } from "@/schema";
+import { usePhrase } from "@/lib/phrases";
 
 const SIDE_KEYS = [
   { k: "t" as const, label: "บน" },
@@ -79,6 +80,7 @@ type Props = {
 };
 
 export function BorderExtras({ nodeId, sides, corners, locked, bp }: Props) {
+  const tr = usePhrase();
   const [sidesOpen, setSidesOpen] = useState(() => !isEmptyBorderSides(sides));
   const [cornersOpen, setCornersOpen] = useState(
     () => !isEmptyBorderRadiusCorners(corners),
@@ -122,12 +124,12 @@ export function BorderExtras({ nodeId, sides, corners, locked, bp }: Props) {
   return (
     <div className="space-y-2" data-border-extras>
       <div className="flex h-7 items-center justify-between gap-1">
-        <span className="text-[11px] text-muted-foreground">เส้นขอบแยกด้าน</span>
+        <span className="text-[11px] text-muted-foreground">{tr("เส้นขอบแยกด้าน")}</span>
         <Tooltip>
           <TooltipTrigger asChild>
             <Toggle
               size="sm"
-              aria-label="เส้นขอบแยกด้าน"
+              aria-label={tr("เส้นขอบแยกด้าน")}
               pressed={sidesOpen}
               disabled={locked}
               onPressedChange={(p) => {
@@ -147,7 +149,7 @@ export function BorderExtras({ nodeId, sides, corners, locked, bp }: Props) {
               {sidesOpen ? <Unlink2 className="size-3.5" /> : <Link2 className="size-3.5" />}
             </Toggle>
           </TooltipTrigger>
-          <TooltipContent>เส้นขอบแยกด้าน</TooltipContent>
+          <TooltipContent>{tr("เส้นขอบแยกด้าน")}</TooltipContent>
         </Tooltip>
       </div>
 
@@ -159,9 +161,9 @@ export function BorderExtras({ nodeId, sides, corners, locked, bp }: Props) {
               <div
                 key={k}
                 className="space-y-1.5 rounded-md border border-sidebar-border bg-sidebar/40 p-2"
-                aria-label={label}
+                aria-label={tr(label)}
               >
-                <span className="text-[11px] font-medium text-muted-foreground">{label}</span>
+                <span className="text-[11px] font-medium text-muted-foreground">{tr(label)}</span>
                 <FieldRow id={`${id}-w`} label="ความหนา" overridden={false} locked={locked}>
                   <NumberField
                     id={`${id}-w`}
@@ -199,12 +201,12 @@ export function BorderExtras({ nodeId, sides, corners, locked, bp }: Props) {
         : null}
 
       <div className="flex h-7 items-center justify-between gap-1">
-        <span className="text-[11px] text-muted-foreground">มุมโค้งแยกมุม</span>
+        <span className="text-[11px] text-muted-foreground">{tr("มุมโค้งแยกมุม")}</span>
         <Tooltip>
           <TooltipTrigger asChild>
             <Toggle
               size="sm"
-              aria-label="มุมโค้งแยกมุม"
+              aria-label={tr("มุมโค้งแยกมุม")}
               pressed={cornersOpen}
               disabled={locked}
               onPressedChange={(p) => {
@@ -219,18 +221,18 @@ export function BorderExtras({ nodeId, sides, corners, locked, bp }: Props) {
               {cornersOpen ? <Unlink2 className="size-3.5" /> : <Link2 className="size-3.5" />}
             </Toggle>
           </TooltipTrigger>
-          <TooltipContent>มุมโค้งแยกมุม</TooltipContent>
+          <TooltipContent>{tr("มุมโค้งแยกมุม")}</TooltipContent>
         </Tooltip>
       </div>
 
       {cornersOpen ? (
-        <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="มุมโค้งแยกมุม">
+        <div className="grid grid-cols-2 gap-1.5" role="group" aria-label={tr("มุมโค้งแยกมุม")}>
           {CORNER_KEYS.map(({ k, label }) => (
             <div key={k} className="min-w-0">
-              <div className="mb-0.5 text-center text-[11px] text-muted-foreground">{label}</div>
+              <div className="mb-0.5 text-center text-[11px] text-muted-foreground">{tr(label)}</div>
               <NumberField
                 id={`fx-bc-${k}`}
-                ariaLabel={label}
+                ariaLabel={tr(label)}
                 value={corners?.[k] ?? 0}
                 min={0}
                 max={400}

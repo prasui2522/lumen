@@ -49,6 +49,8 @@ import { playEntranceReplay, prefersReducedMotion } from "@/lib/motion";
 import { getChildren, isContainerType, type PageDocument } from "@/schema";
 import { useEditorStore } from "@/stores/editor-store";
 import { useProjectsStore } from "@/stores/projects-store";
+import { usePhrase } from "@/lib/phrases";
+import { useLocale } from "@/lib/locale";
 
 /**
  * Strict ALLOWLIST for canvas shortcuts (no undo yet): only when focus is the
@@ -183,6 +185,8 @@ function isValidSlot(
  * (move + palette insert) and keyboard basics. Design-only chrome.
  */
 export function DesignCanvas() {
+  const tr = usePhrase();
+  const locale = useLocale();
   const openDocument = useProjectsStore((s) => s.openDocument);
   const updateOpenDocument = useProjectsStore((s) => s.updateOpenDocument);
   const selectedNodeId = useEditorStore((s) => s.selectedNodeId);
@@ -462,6 +466,7 @@ export function DesignCanvas() {
     return {
       document: openDocument,
       editable: true,
+      locale,
       selectedNodeId,
       forceDisplayState,
       dropIndicator,
@@ -479,6 +484,7 @@ export function DesignCanvas() {
     };
   }, [
     openDocument,
+    locale,
     selectedNodeId,
     forceDisplayState,
     dropIndicator,
@@ -495,7 +501,7 @@ export function DesignCanvas() {
   if (!openDocument || !ctx) {
     return (
       <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
-        กำลังเปิดโปรเจกต์…
+        {tr("กำลังเปิดโปรเจกต์…")}
       </div>
     );
   }
@@ -511,7 +517,7 @@ export function DesignCanvas() {
       ref={scopeRef}
       data-kbd-scope="canvas"
       tabIndex={0}
-      aria-label="ผืนผ้าใบ"
+      aria-label={tr("ผืนผ้าใบ")}
       className="flex min-h-0 flex-1 items-start justify-center overflow-auto scrollbar-thin p-6 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
       style={{
         backgroundImage:
@@ -547,9 +553,9 @@ export function DesignCanvas() {
         <NodeView ctx={ctx} nodeId={rootId} />
         {empty ? (
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
-            <p className="text-sm font-medium">หน้ายังว่าง</p>
+            <p className="text-sm font-medium">{tr("หน้ายังว่าง")}</p>
             <p className="text-sm text-muted-foreground">
-              ลากหรือคลิกองค์ประกอบจากแผงซ้าย หรือเพิ่มตัวอย่างเนื้อหา
+              {tr("ลากหรือคลิกองค์ประกอบจากแผงซ้าย หรือเพิ่มตัวอย่างเนื้อหา")}
             </p>
             <Button
               type="button"
@@ -567,7 +573,7 @@ export function DesignCanvas() {
                 );
               }}
             >
-              เพิ่มตัวอย่างเนื้อหา
+              {tr("เพิ่มตัวอย่างเนื้อหา")}
             </Button>
           </div>
         ) : null}

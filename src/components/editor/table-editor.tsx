@@ -20,6 +20,7 @@ import { TextPropField } from "@/components/editor/style/TextPropField";
 import { writeTableEditorCommit } from "@/components/editor/style/write";
 import { toastIpcError } from "@/lib/ipc-error-i18n";
 import { usePhrase } from "@/lib/phrases";
+import { useT } from "@/lib/messages";
 import { toast } from "@/lib/toast";
 import {
   TABLE_FULL_MESSAGE,
@@ -71,6 +72,8 @@ export function TableEditor({
 }: TableEditorProps) {
   const uid = useId();
   const tr = usePhrase();
+  // S9: "ปิด" here is a Close button; the phrase table maps "ปิด" to "Off" (a switch state), so use the keyed message.
+  const msg = useT();
   const [grid, setGrid] = useState<TableGrid>(() => cloneGrid(columns, rows));
   const [draftCaption, setDraftCaption] = useState(caption ?? "");
   const [draftHeader, setDraftHeader] = useState(headerRow);
@@ -234,7 +237,7 @@ export function TableEditor({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className="flex max-h-[min(90vh,40rem)] w-[min(100%-2rem,48rem)] max-w-none flex-col gap-3 sm:max-w-none"
-        closeLabel="ปิด"
+        closeLabel={msg("close")}
         onOpenAutoFocus={(e) => {
           e.preventDefault();
           queueFocus(-1, 0);
@@ -247,9 +250,11 @@ export function TableEditor({
         }}
       >
         <DialogHeader>
-          <DialogTitle>แก้ไขตาราง</DialogTitle>
+          <DialogTitle>{tr("แก้ไขตาราง")}</DialogTitle>
           <DialogDescription>
-            สูงสุด {MAX_TABLE_COLS} คอลัมน์ {MAX_TABLE_ROWS} แถว — Tab เลื่อนช่อง, Enter ลงแถวถัดไป, วาง TSV ได้
+            {tr("สูงสุด {cols} คอลัมน์ {rows} แถว — Tab เลื่อนช่อง, Enter ลงแถวถัดไป, วาง TSV ได้")
+              .replace("{cols}", String(MAX_TABLE_COLS))
+              .replace("{rows}", String(MAX_TABLE_ROWS))}
           </DialogDescription>
         </DialogHeader>
 
@@ -287,10 +292,10 @@ export function TableEditor({
 
         <div className="flex flex-wrap gap-2">
           <Button type="button" size="sm" variant="outline" disabled={locked} onClick={onAddRow}>
-            เพิ่มแถว
+            {tr("เพิ่มแถว")}
           </Button>
           <Button type="button" size="sm" variant="outline" disabled={locked} onClick={onAddCol}>
-            เพิ่มคอลัมน์
+            {tr("เพิ่มคอลัมน์")}
           </Button>
         </div>
 
@@ -381,10 +386,10 @@ export function TableEditor({
 
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            ยกเลิก
+            {tr("ยกเลิก")}
           </Button>
           <Button type="button" disabled={locked} onClick={commit}>
-            บันทึก
+            {tr("บันทึก")}
           </Button>
         </DialogFooter>
       </DialogContent>

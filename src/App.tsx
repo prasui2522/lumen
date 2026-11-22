@@ -2,6 +2,7 @@ import { Suspense, useEffect } from "react";
 import { createBrowserRouter, Navigate, Outlet, RouterProvider } from "react-router-dom";
 import { Toaster } from "@/components/ui/sonner";
 import { useTheme } from "@/lib/theme";
+import { useLocale } from "@/lib/locale";
 import { Loader2 } from "lucide-react";
 import { lazyNamed, whenIdle } from "@/lib/lazy";
 import { editorErrorElement, preloadEditorErrorPage } from "@/pages/editor-error-element";
@@ -17,13 +18,20 @@ const ProjectListPage = lazyNamed(() =>
 const EditorPage = lazyNamed(() => import("@/pages/EditorPage").then((m) => m.EditorPage));
 
 /** Light fallback while a page chunk loads (fades in late to avoid a flash). */
+/**
+ * S9: the entry chunk must not pull in the phrase table (src/lib/phrases.ts lives in a lazy chunk; the startup JS
+ * cap is 112,050 B gzip -9), so this one startup label keeps its own TH/EN pair, keyed by the UI language.
+ */
+const LOADING_LABEL = { th: "กำลังโหลด", en: "Loading" } as const;
+
 function PageFallback() {
+  const locale = useLocale();
   return (
     <div className="flex h-svh items-center justify-center bg-background" aria-busy="true">
       {/* Plain lucide icon (no `cn`) keeps the shared UI chunk out of startup. */}
       <Loader2
         role="status"
-        aria-label="กำลังโหลด"
+        aria-label={LOADING_LABEL[locale]}
         className="size-5 animate-spin text-muted-foreground opacity-0 motion-safe:animate-in motion-safe:fade-in-0 [animation-delay:200ms] [animation-fill-mode:forwards] motion-reduce:opacity-100"
       />
     </div>

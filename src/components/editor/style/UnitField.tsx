@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { NumberField } from "@/components/editor/style/NumberField";
 import { SelectField } from "@/components/editor/style/SelectField";
+import { usePhrase } from "@/lib/phrases";
 
 type Unit = "px" | "%" | "auto" | "raw";
 
@@ -35,6 +36,7 @@ type Props = {
  * Unknown strings (e.g. "100vh") are shown read-only with unit "—".
  */
 export function UnitField({ id, label, value, onCommit, disabled, muted }: Props) {
+  const tr = usePhrase();
   const parsed = parse(value);
   // auto → px with no number yet: show an empty px input and write nothing
   // until the user types (writing 0 would collapse e.g. an image's height).
@@ -79,7 +81,7 @@ export function UnitField({ id, label, value, onCommit, disabled, muted }: Props
       )}
       <SelectField
         id={`${id}-unit`}
-        ariaLabel={`หน่วย: ${label}`}
+        ariaLabel={`${tr("หน่วย")}: ${tr(label)}`}
         className="w-[68px] shrink-0 gap-1 px-1.5"
         grow={false}
         onCloseAutoFocus={(e) => {

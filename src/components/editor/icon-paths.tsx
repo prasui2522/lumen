@@ -184,7 +184,7 @@ export function IconPicker({
         })}
       </div>
       {filtered.length === 0 ? (
-        <p className="text-[11px] text-muted-foreground">ไม่พบไอคอน</p>
+        <p className="text-[11px] text-muted-foreground">{tr("ไม่พบไอคอน")}</p>
       ) : null}
     </div>
   );

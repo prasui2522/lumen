@@ -7,6 +7,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { create } from "zustand";
 import { save } from "@tauri-apps/plugin-dialog";
 import { toast } from "@/lib/toast";
+import { peekLocale } from "@/lib/locale";
+import { phrase } from "@/lib/phrases";
 import { exportFileName } from "./export-project";
 import type { DbModel } from "./db-model";
 import { useDbModelStore } from "./db-model-store";
@@ -50,7 +52,8 @@ export async function exportSql(
   let dest: string | null;
   try {
     dest = await deps.save({
-      title: "ส่งออกโครงสร้างฐานข้อมูล",
+      // S9: the native save dialog title follows the UI language.
+      title: phrase(peekLocale(), "ส่งออกโครงสร้างฐานข้อมูล"),
       defaultPath: sqlExportFileName(projectName),
       filters: [{ name: "SQL", extensions: ["sql"] }],
     });

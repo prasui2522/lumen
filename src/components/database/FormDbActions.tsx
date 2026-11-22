@@ -14,6 +14,7 @@ import { useDbModelStore } from "@/lib/db-model-store";
 import { useProjectsStore } from "@/stores/projects-store";
 import { useEditorStore } from "@/stores/editor-store";
 import { usePhrase } from "@/lib/phrases";
+import { useT } from "@/lib/messages";
 import {
   applyAdminPackPages,
   applyCatalogRecipe,
@@ -27,6 +28,8 @@ import { toast } from "sonner";
 
 export function FormDbActions() {
   const p = usePhrase();
+  // S9: "ปิด" in the phrase table is a switch state ("Off"); a Close control uses the keyed message instead.
+  const tMsg = useT();
   const model = useDbModelStore((s) => s.model);
   const selectedId = useDbModelStore((s) => s.selectedTableId);
   const commit = useDbModelStore((s) => s.commit);
@@ -132,7 +135,7 @@ export function FormDbActions() {
           <div className="mb-1 flex justify-between gap-2">
             <span className="font-medium">{p("สรุป")}</span>
             <button type="button" className="text-muted-foreground underline" onClick={() => setHint(null)}>
-              {p("ปิด")}
+              {tMsg("close")}
             </button>
           </div>
           {hint.join("\n")}

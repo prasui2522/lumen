@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, type ReactNode } from "react";
 import { usePanelRef, type PanelImperativeHandle } from "react-resizable-panels";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { useEditorStore } from "@/stores/editor-store";
+import { usePhrase } from "@/lib/phrases";
 
 /**
  * Design-mode pane layout (UI-REFRESH S3): layers | canvas | style with
@@ -60,6 +61,7 @@ function domPx(el: HTMLDivElement | null): number | null {
 }
 
 export function EditorPanes({ layers, canvas, style }: Props) {
+  const tr = usePhrase();
   const isSidebarOpen = useEditorStore((s) => s.isSidebarOpen);
   // Read once per Design mount (entering the editor or returning from Preview).
   const saved = useRef<SavedLayout | null>(null);
@@ -157,7 +159,7 @@ export function EditorPanes({ layers, canvas, style }: Props) {
         {isSidebarOpen ? layers : null}
       </ResizablePanel>
       <ResizableHandle
-        aria-label="ปรับขนาดแผง"
+        aria-label={tr("ปรับขนาดแผง")}
         className={HANDLE}
         disableDoubleClick
         onDoubleClick={() => resetPane(layersRef.current, LAYERS.def)}
@@ -166,7 +168,7 @@ export function EditorPanes({ layers, canvas, style }: Props) {
         {canvas}
       </ResizablePanel>
       <ResizableHandle
-        aria-label="ปรับขนาดแผง"
+        aria-label={tr("ปรับขนาดแผง")}
         className={HANDLE}
         disableDoubleClick
         onDoubleClick={() => resetPane(styleRef.current, STYLE.def)}

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Link, useRouteError } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { usePhrase } from "@/lib/phrases";
 
 /** Short, single-line technical detail of whatever the route threw (never the stack). */
 export function describeRouteError(e: unknown): string {
@@ -22,6 +23,7 @@ export function describeRouteError(e: unknown): string {
 export function EditorErrorPage() {
   const error = useRouteError();
   const heading = useRef<HTMLHeadingElement>(null);
+  const tr = usePhrase();
   useEffect(() => {
     console.error("editor route error", error);
     heading.current?.focus();
@@ -29,22 +31,21 @@ export function EditorErrorPage() {
   return (
     <main role="alert" className="mx-auto flex min-h-svh max-w-md flex-col justify-center gap-4 px-6 py-10">
       <h1 ref={heading} tabIndex={-1} className="text-lg font-semibold outline-none">
-        เปิดตัวแก้ไขไม่ได้
+        {tr("เปิดตัวแก้ไขไม่ได้")}
       </h1>
       <p className="text-sm text-muted-foreground">
-        เกิดข้อผิดพลาดขณะแสดงหน้านี้ ข้อมูลของหน้าอาจมีค่าที่ไม่รองรับ เช่น อัตราส่วนที่ไม่รู้จัก
-        การแก้ไขที่ยังไม่ได้บันทึกอาจหายไป
+        {tr("เกิดข้อผิดพลาดขณะแสดงหน้านี้ ข้อมูลของหน้าอาจมีค่าที่ไม่รองรับ เช่น อัตราส่วนที่ไม่รู้จัก การแก้ไขที่ยังไม่ได้บันทึกอาจหายไป")}
       </p>
       <details className="text-xs text-muted-foreground">
-        <summary className="cursor-pointer">รายละเอียดทางเทคนิค</summary>
-        <p className="mt-1 break-words font-mono">{describeRouteError(error)}</p>
+        <summary className="cursor-pointer">{tr("รายละเอียดทางเทคนิค")}</summary>
+        <p className="mt-1 break-words font-mono">{tr(describeRouteError(error))}</p>
       </details>
       <div className="flex gap-2">
         <Button asChild>
-          <Link to="/">กลับไปรายการโปรเจกต์</Link>
+          <Link to="/">{tr("กลับไปรายการโปรเจกต์")}</Link>
         </Button>
         <Button type="button" variant="outline" onClick={() => window.location.reload()}>
-          โหลดใหม่
+          {tr("โหลดใหม่")}
         </Button>
       </div>
     </main>

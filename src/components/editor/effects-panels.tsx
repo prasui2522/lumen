@@ -792,7 +792,7 @@ export function GradientEditor({
               onClick={handleAdd}
             >
               <Plus className="size-3.5" />
-              เพิ่มจุดสี
+              {tr("เพิ่มจุดสี")}
             </Button>
           </div>
 
@@ -1036,8 +1036,9 @@ export function TransformEditor({
 }
 
 export function TransformSubGroup(props: TransformEditorProps) {
+  const tr = usePhrase();
   return (
-    <EffectsCollapse title="การแปลง" overridden={props.overridden} bodyId="fx-transform-body">
+    <EffectsCollapse title={tr("การแปลง")} overridden={props.overridden} bodyId="fx-transform-body">
       <TransformEditor {...props} />
     </EffectsCollapse>
   );
@@ -1138,9 +1139,10 @@ export function TransitionEditor({
 }
 
 export function TransitionSubGroup(props: TransitionEditorProps) {
+  const tr = usePhrase();
   return (
     <EffectsCollapse
-      title="การเปลี่ยนผ่าน"
+      title={tr("การเปลี่ยนผ่าน")}
       overridden={props.overridden}
       bodyId="fx-transition-body"
     >
@@ -1209,7 +1211,7 @@ export function FilterEditor({
         </p>
       ) : blurCount > 0 ? (
         <p className="text-[11px] text-muted-foreground">
-          เบลอในหน้านี้ {blurCount}/{MAX_BLUR_EFFECTS}
+          {tr("เบลอในหน้านี้")} {blurCount}/{MAX_BLUR_EFFECTS}
         </p>
       ) : null}
       <FieldRow id="fx-fi-bright" label="ความสว่าง" overridden={false} locked={locked}>
@@ -1280,9 +1282,9 @@ export function FilterEditor({
       </FieldRow>
 
       <div className="border-t border-sidebar-border/80 pt-2">
-        <span className="text-[11px] text-muted-foreground">เบลอฉากหลัง</span>
+        <span className="text-[11px] text-muted-foreground">{tr("เบลอฉากหลัง")}</span>
         <p className="mt-1 text-[11px] text-muted-foreground" role="note">
-          ฉากหลังเบลอเปลืองหน่วยความจำ ใช้เท่าที่จำเป็น
+          {tr("ฉากหลังเบลอเปลืองหน่วยความจำ ใช้เท่าที่จำเป็น")}
         </p>
       </div>
       <FieldRow id="fx-bf-blur" label="เบลอฉากหลัง" overridden={false} locked={locked}>
@@ -1323,8 +1325,9 @@ export function FilterEditor({
 }
 
 export function FilterSubGroup(props: FilterEditorProps) {
+  const tr = usePhrase();
   return (
-    <EffectsCollapse title="ฟิลเตอร์" overridden={props.overridden} bodyId="fx-filter-body">
+    <EffectsCollapse title={tr("ฟิลเตอร์")} overridden={props.overridden} bodyId="fx-filter-body">
       <FilterEditor {...props} />
     </EffectsCollapse>
   );

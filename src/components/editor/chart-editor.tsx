@@ -344,10 +344,10 @@ export function ChartEditor({
 
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            ยกเลิก
+            {tr("ยกเลิก")}
           </Button>
           <Button type="button" disabled={locked} onClick={commit}>
-            บันทึก
+            {tr("บันทึก")}
           </Button>
         </DialogFooter>
       </DialogContent>

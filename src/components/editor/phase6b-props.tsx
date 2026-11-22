@@ -417,6 +417,7 @@ function AvatarFile({ nodeId, assetId, locked }: { nodeId: string; assetId: stri
 }
 
 export function Phase6bProps({ node, locked }: { node: Node; locked: boolean }) {
+  const tr = usePhrase();
   const p = node.props;
   if (!isPhase6bType(node.type) || !isPhase6bType(p.type)) return null;
   const id = node.id;
@@ -653,7 +654,7 @@ export function Phase6bProps({ node, locked }: { node: Node; locked: boolean }) 
   );
   return (
     <section className="space-y-2 border-t border-sidebar-border py-2">
-      <h3 className="text-xs font-medium text-muted-foreground">คุณสมบัติ</h3>
+      <h3 className="text-xs font-medium text-muted-foreground">{tr("คุณสมบัติ")}</h3>
       {body}
     </section>
   );

@@ -278,7 +278,7 @@ export function ElementPalette() {
               disabled={!enabled}
               // Radix tooltips don't fire on disabled buttons → title fallback.
               title={enabled ? undefined : label}
-              aria-label={locale === "en" ? `Add ${label}` : `เพิ่ม${label}`}
+              aria-label={locale === "en" ? `Add ${label}` : p("เพิ่ม") + label}
               className="flex h-12 flex-col items-center justify-center gap-0.5 rounded-md text-[11px] leading-4 text-sidebar-foreground outline-none ring-transparent transition-shadow hover:bg-sidebar-accent hover:ring-1 hover:ring-ring focus-visible:ring-3 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:ring-transparent"
               onClick={() => add(type)}
               onDragStart={(e) => {

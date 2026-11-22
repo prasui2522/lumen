@@ -23,6 +23,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { checkForAppUpdate, installAppUpdate, type UpdateCheck } from "@/lib/app-updater";
 import { toastIpcError } from "@/lib/ipc-error-i18n";
 import { usePhrase } from "@/lib/phrases";
+import { useT } from "@/lib/messages";
 import noticesMd from "../../THIRD-PARTY-NOTICES.md?raw";
 
 /** T167 — Thai source string; UI uses `phrase()`. */
@@ -138,6 +139,8 @@ function NoticesDialog({
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const p = usePhrase();
+  // S9: "ปิด" in the phrase table is a switch state ("Off"); a Close control uses the keyed message instead.
+  const tMsg = useT();
 
   useEffect(() => {
     if (!open) return;
@@ -163,7 +166,7 @@ function NoticesDialog({
             variant="outline"
             onClick={() => onOpenChange(false)}
           >
-            {p("ปิด")}
+            {tMsg("close")}
           </Button>
         </div>
       </DialogContent>
@@ -185,6 +188,8 @@ function UpdateDialog({
   onInstall: () => void;
 }) {
   const p = usePhrase();
+  // S9: "ปิด" in the phrase table is a switch state ("Off"); a Close control uses the keyed message instead.
+  const tMsg = useT();
   const closeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -235,7 +240,7 @@ function UpdateDialog({
             disabled={busy && showInstall}
             onClick={() => onOpenChange(false)}
           >
-            {p("ปิด")}
+            {tMsg("close")}
           </Button>
           {showInstall ? (
             <Button type="button" disabled={busy} onClick={() => void onInstall()}>

@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ALERT_DIALOG_DEFAULT_TITLE, createNode, nodeDisplayName } from "./document-ops";
 import { phrase } from "./phrases";
+import { text } from "./messages";
 import { isTextField, shouldPreventSpaceScroll, type SpaceTarget } from "./canvas-space";
 import looks from "./kind-looks.json";
 
@@ -32,7 +33,10 @@ describe("D2 empty carousel placeholder", () => {
 describe("D3 / D4 table dialog", () => {
   test("Escape / ยกเลิก return focus to แก้ไขตาราง; close button reads ปิด", () => {
     const te = src("components/editor/table-editor.tsx");
-    expect(te).toContain('closeLabel="ปิด"');
+    // S9: the Close label goes through the keyed message (Thai "ปิด", English "Close"), not a literal.
+    expect(te).toContain('closeLabel={msg("close")}');
+    expect(text("th", "close")).toBe("ปิด");
+    expect(text("en", "close")).toBe("Close");
     expect(te).toMatch(/onCloseAutoFocus=\{\(e\) => \{\s*const el = returnFocusRef\?\.current;/);
     // F2.1 d: run the real handler body against a mock ref: it must call el.focus() (and only then preventDefault)
     const body = /onCloseAutoFocus=\{\(e\) => \{([\s\S]*?)\n\s*\}\}/.exec(te)?.[1];

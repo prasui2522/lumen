@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { useRestoreFocus } from "@/lib/modal";
+import { usePhrase } from "@/lib/phrases";
 
 /** What the user was doing when the guard fired. */
 export type LeaveIntent = "navigate" | "close" | "reload";
@@ -41,6 +42,7 @@ const DESCRIPTION: Record<LeaveIntent, string> = {
 export function UnsavedChangesDialog({ open, saving, intent, onSave, onDiscard, onCancel }: Props) {
   const restoreFocus = useRestoreFocus(open);
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const tr = usePhrase();
   return (
     <AlertDialog
       open={open}
@@ -56,19 +58,19 @@ export function UnsavedChangesDialog({ open, saving, intent, onSave, onDiscard, 
         }}
       >
         <AlertDialogHeader>
-          <AlertDialogTitle>บันทึกการเปลี่ยนแปลงไหม</AlertDialogTitle>
-          <AlertDialogDescription>{DESCRIPTION[intent]}</AlertDialogDescription>
+          <AlertDialogTitle>{tr("บันทึกการเปลี่ยนแปลงไหม")}</AlertDialogTitle>
+          <AlertDialogDescription>{tr(DESCRIPTION[intent])}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <Button type="button" ref={cancelRef} variant="outline" disabled={saving} onClick={onCancel}>
-            ยกเลิก
+            {tr("ยกเลิก")}
           </Button>
           <Button type="button" variant="outline" disabled={saving} onClick={onDiscard}>
-            ไม่บันทึก
+            {tr("ไม่บันทึก")}
           </Button>
           <Button type="button" disabled={saving} onClick={onSave}>
             {saving ? <Loader2 className="animate-spin" data-icon="inline-start" /> : null}
-            บันทึก
+            {tr("บันทึก")}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

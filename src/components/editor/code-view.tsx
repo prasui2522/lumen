@@ -40,6 +40,7 @@ import { siteJsonComplete } from "@/lib/site-json-hint";
 import { themedSpecs } from "@/lib/code-view-colors";
 import { peekLocale } from "@/lib/locale";
 import { phrase, usePhrase } from "@/lib/phrases";
+import { text as messageText, useT } from "@/lib/messages";
 import { useProjectsStore } from "@/stores/projects-store";
 import { useEditorStore } from "@/stores/editor-store";
 
@@ -95,7 +96,8 @@ function thaiSearchPanel(view: EditorViewType): Panel {
       apply();
       findNext(view);
     }),
-    btn(phrase(locale, "ปิด"), () => closeSearchPanel(view)),
+    // S9: Close, not the switch state "Off" that phrase() gives "ปิด".
+    btn(messageText(locale, "close"), () => closeSearchPanel(view)),
   );
   return { dom: wrap, top: true };
 }
@@ -126,6 +128,8 @@ function innermostId(
 
 export function CodeView() {
   const p = usePhrase();
+  // S9: "ปิด" in the phrase table is a switch state ("Off"); a Close control uses the keyed message instead.
+  const tMsg = useT();
   const projectId = useProjectsStore((s) => s.openId);
   const doc = useProjectsStore((s) => s.openDocument);
   const announce = useEditorStore((s) => s.announce);
@@ -461,7 +465,7 @@ export function CodeView() {
               <button
                 type="button"
                 className="px-1 text-muted-foreground hover:text-foreground"
-                aria-label={`${p("ปิด")} ${path}`}
+                aria-label={`${tMsg("close")} ${path}`}
                 onClick={() => closeTab(path)}
               >
                 <X className="size-3" aria-hidden />

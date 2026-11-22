@@ -247,7 +247,7 @@ export function useColorField({
         <PopoverTrigger asChild>
           <button
             type="button"
-            aria-label={`${tr("เลือกสี")}: ${label}`}
+            aria-label={`${tr("เลือกสี")}: ${tr(label)}`}
             disabled={disabled}
             className="relative size-[22px] shrink-0 overflow-hidden rounded border border-input outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
             style={swatchStyle(value)}
@@ -257,7 +257,7 @@ export function useColorField({
         <PopoverContent
           align="start"
           className="w-56 gap-2 p-2.5"
-          aria-label={`${tr("สี")}: ${label}`}
+          aria-label={`${tr("สี")}: ${tr(label)}`}
           onEscapeKeyDown={(e) => {
             if (pop.draft !== null && e.target instanceof HTMLElement && e.target.id === popHexId) {
               e.preventDefault();
@@ -280,7 +280,7 @@ export function useColorField({
                           presetRefs.current[i] = el;
                         }}
                         type="button"
-                        aria-label={`${label}: ${name} (${c})`}
+                        aria-label={`${tr(label)}: ${name} (${c})`}
                         aria-pressed={value?.toLowerCase() === c}
                         tabIndex={i === tabIdx ? 0 : -1}
                         disabled={disabled}
@@ -306,7 +306,7 @@ export function useColorField({
           <div className="space-y-1">
             <Input
               id={popHexId}
-              aria-label={`${tr("รหัสสี")}: ${label}`}
+              aria-label={`${tr("รหัสสี")}: ${tr(label)}`}
               value={pop.draft ?? value ?? ""}
               placeholder="#rrggbb"
               disabled={disabled}
@@ -329,7 +329,7 @@ export function useColorField({
           {showAlpha ? (
             <div className="space-y-1">
               <p id={`${alphaId}-lbl`} className="text-[11px] font-medium text-muted-foreground">
-                ความโปร่งของสี
+                {tr("ความโปร่งของสี")}
               </p>
               <div className="flex items-center gap-2">
                 <SliderPrimitive.Root
@@ -364,7 +364,7 @@ export function useColorField({
                   </SliderPrimitive.Track>
                   <SliderPrimitive.Thumb
                     data-slot="slider-thumb"
-                    aria-label="ความโปร่งของสี"
+                    aria-label={tr("ความโปร่งของสี")}
                     onBlur={finishAlphaDrag}
                     className="relative block size-3 shrink-0 rounded-full border border-ring bg-white ring-ring/50 focus-visible:ring-ring transition-[color,box-shadow] select-none after:absolute after:-inset-2 hover:ring-3 focus-visible:ring-2 focus-visible:outline-hidden active:ring-3 disabled:pointer-events-none"
                   />
@@ -385,14 +385,14 @@ export function useColorField({
               onClick={openSystemPicker}
             >
               <PipetteIcon />
-              เลือกจากระบบ…
+              {tr("เลือกจากระบบ…")}
             </Button>
             {allowTransparentToggle ? (
               <Toggle
                 size="sm"
                 variant="outline"
                 className="h-6 min-w-0 gap-1 px-2 text-xs"
-                aria-label={`${label}: โปร่งใส`}
+                aria-label={`${tr(label)}: ${tr("โปร่งใส")}`}
                 pressed={value === "transparent"}
                 disabled={disabled}
                 onPressedChange={(p) => {
@@ -404,7 +404,7 @@ export function useColorField({
                   className="size-3 rounded-[3px] border border-input"
                   style={CHECKER}
                 />
-                โปร่งใส
+                {tr("โปร่งใส")}
               </Toggle>
             ) : null}
           </div>

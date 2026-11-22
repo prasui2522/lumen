@@ -1,6 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import { save } from "@tauri-apps/plugin-dialog";
 import { useProjectsStore } from "@/stores/projects-store";
+import { peekLocale } from "@/lib/locale";
+import { phrase } from "@/lib/phrases";
 
 /**
  * Default zip name from the project name: strip characters invalid on
@@ -37,7 +39,8 @@ export async function exportOpenProject(): Promise<ExportResult> {
   const { openId, openName, openDocument, dirty } = useProjectsStore.getState();
   if (!openId || !openDocument) throw new Error("ไม่มีโปรเจกต์ที่เปิดอยู่");
   const destPath = await save({
-    title: "ส่งออกเว็บไซต์",
+    // S9: the native save dialog title follows the UI language.
+    title: phrase(peekLocale(), "ส่งออกเว็บไซต์"),
     defaultPath: exportFileName(openName ?? openDocument.meta.title),
     filters: [{ name: "ZIP", extensions: ["zip"] }],
   });
