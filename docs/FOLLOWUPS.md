@@ -209,11 +209,13 @@ None of these blocks A1.3. Each is a later decision or a known limit.
         4. A path with spaces and Thai characters: the junction is still created.
         5. English UI: the error starts `Could not link node_modules:`.
     3. **Known limits (S4).** `taskkill /T` follows parent pids, so a grandchild orphaned by an earlier crash (its parent already gone) is not reached. The orphan sweep (`kill_untracked`) reads Linux `/proc` and is a no-op on Windows.
-    4. **Info (S5).** `release.yml` "Point updater endpoint at this repository" is now a no-op (the source already names `prasui2522/lumen`); kept on purpose. `docs/UPDATER.md` still describes the `OWNER/REPO` placeholder in local builds.
+    4. **Info (S5).** `release.yml` "Point updater endpoint at this repository" is now a no-op (the source already names `prasui2522/lumen`); kept on purpose. `docs/UPDATER.md` was updated in S5 to the real feed `https://github.com/prasui2522/lumen/releases/latest/download/latest.json` (corrected 2026-11-22, S7).
     5. **Windows review items (Designer, S4 accepted for Linux 2026-11-19).**
         1. The orphan sweep is `/proc`-only, so it does not cover Windows.
         2. No token re-check before `taskkill`: a reused PID could be killed (PID-reuse risk).
         3. The `taskkill` exit status is ignored; consider a Job Object (`KILL_ON_JOB_CLOSE`) instead.
         4. The junction path is untested on real Windows (see item 2 for the user-run checklist).
         5. When `%SystemRoot%` is unset, the fallback is a bare `taskkill.exe` / `cmd.exe` (PATH lookup) with no full System32 path.
+        6. **S7 (2026-11-22): cancel during the cold install is untested on real Windows.** On Windows, click รันด้วย Vite on a fresh machine (empty preview deps cache), wait for กำลังติดตั้ง…, then click หยุด. Check in Task Manager or `tasklist` that no `bun.exe` / `node.exe` / `esbuild.exe` child of Lumen survives, that no console window flashed (`CREATE_NO_WINDOW`), and that the preview deps folder has no `*.tmp` left. Then run again to completion: Installing… → Starting… → running. Covered by Unix tests only (`s7b_stop_during_install_kills_the_whole_tree_no_orphan`, `s7b_start_vite_cancel_during_fake_slow_install`).
     6. **Low (S5 legacy import, Designer 2026-11-19).** An import that fails midway can leave partial destination folders (`<name>.import-tmp`) until the retry; the next launch removes and redoes them.
+    7. **Low (S7.1, PM ruling 2026-11-22).** On a never-saved project with no edits (not dirty), clicking รันด้วย Vite opens the save notice, but Ctrl+S / Cmd+S does nothing there: the save shortcut (and the header save button, disabled) has always skipped clean projects. บันทึกแล้วรัน still works. The general rule was kept on purpose; revisit whether the shortcut should save a never-saved clean project.

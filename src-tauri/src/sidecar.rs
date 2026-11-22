@@ -195,6 +195,9 @@ pub struct SidecarStatus {
     /// A1: start session id. Concurrent `preview_sidecar_start` callers during one start get the same id.
     #[serde(default)]
     pub session: u64,
+    /// S7: the start is still installing the preview tools (a cold `bun install` can take minutes); Stop cancels it.
+    #[serde(default)]
+    pub installing: bool,
 }
 
 /// A1: a start whose session was stopped or replaced while it prepared; its child (if any) is already killed.
@@ -511,6 +514,9 @@ struct Inner {
     /// A1: every process group this sidecar spawned `(pid, pgid, token)`, so stop / replace can kill
     /// one that is no longer the tracked child.
     spawned: Vec<(u32, i32, String)>,
+    /// S7: the cold `bun install` in flight (`run_install`): its process group, 0 = none. Stop kills that group.
+    install_pgid: i32,
+    installing: bool,
 }
 
 impl Inner {
@@ -533,6 +539,8 @@ impl Inner {
             preview_ws: None,
             session: 0,
             spawned: Vec::new(),
+            install_pgid: 0,
+            installing: false,
         }
     }
 }
@@ -546,6 +554,7 @@ fn status_of(g: &Inner) -> SidecarStatus {
         error: g.error.clone(),
         error_code: g.error_code.clone(),
         session: g.session,
+        installing: g.installing && g.phase == SidecarPhase::Starting,
     }
 }
 
@@ -674,6 +683,84 @@ impl Sidecar {
         }
     }
 
+    /// S7: run the cold install `cmd` for start `session` as our own process group. While it runs the status reads
+    /// Starting + `installing`, and `stop()` kills its whole tree. The child is reaped only under the lock, so stop
+    /// never signals a reused pgid. Returns START_SUPERSEDED when the start was stopped / replaced meanwhile.
+    pub(crate) fn run_install(&self, session: u64, mut cmd: Command) -> Result<(), String> {
+        fs::create_dir_all(&self.log_dir).map_err(disk_or)?;
+        let err_path = self.log_dir.join("preview-install.err");
+        let err = File::create(&err_path).map_err(disk_or)?;
+        cmd.env(TOKEN_ENV, Uuid::new_v4().simple().to_string())
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::from(err));
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::CommandExt;
+            cmd.process_group(0);
+        }
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(CREATE_NO_WINDOW);
+        }
+        if !self.is_live_start(session) {
+            return Err(START_SUPERSEDED.into());
+        }
+        let mut child = cmd.spawn().map_err(|e| install_err(&e.to_string()))?;
+        let pgid = child.id() as i32;
+        {
+            let mut g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+            if g.session != session || g.phase != SidecarPhase::Starting {
+                drop(g);
+                kill_group(pgid, KillHow::Hard);
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(START_SUPERSEDED.into());
+            }
+            g.install_pgid = pgid;
+            g.installing = true;
+        }
+        let ok = loop {
+            {
+                let mut g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+                let live = g.session == session && g.phase == SidecarPhase::Starting;
+                let done = match child.try_wait() {
+                    Ok(Some(st)) => Some(st.success()),
+                    Ok(None) if live => None,
+                    // Stopped / replaced (stop already killed the group) or the wait failed: kill and reap.
+                    _ => {
+                        kill_group(pgid, KillHow::Hard);
+                        let _ = child.kill();
+                        let _ = child.wait();
+                        Some(false)
+                    }
+                };
+                if let Some(ok) = done {
+                    // Anything the install left in its group goes with it (unix: group still ours, see
+                    // `install_group_leftovers`); then the slot is cleared under the same lock as the reap.
+                    if install_group_leftovers(pgid) {
+                        kill_group(pgid, KillHow::Hard);
+                    }
+                    if g.install_pgid == pgid {
+                        g.install_pgid = 0;
+                        g.installing = false;
+                    }
+                    if !(g.session == session && g.phase == SidecarPhase::Starting) {
+                        return Err(START_SUPERSEDED.into());
+                    }
+                    break ok;
+                }
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        };
+        if ok {
+            Ok(())
+        } else {
+            Err(install_err(&fs::read_to_string(&err_path).unwrap_or_default()))
+        }
+    }
+
     fn is_live_start(&self, session: u64) -> bool {
         let g = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         g.session == session && g.phase == SidecarPhase::Starting
@@ -784,6 +871,18 @@ impl Sidecar {
         }
         // A1: nothing we spawned outlives a stop (a tree that lost the tracked slot, a crashed leader's group).
         kill_untracked(&mut g.spawned, 0);
+        // S7: cancel a cold install in flight — its whole group (unix process-group kill, Windows `taskkill /T /F`
+        // through `kill_group`). The leader is still unreaped (`run_install` reaps it only under this lock), so the
+        // pgid cannot have been reused. Wait (bounded) until no live member is left.
+        if g.install_pgid > 1 {
+            kill_group(g.install_pgid, KillHow::Hard);
+            let start = Instant::now();
+            while !group_members(g.install_pgid).is_empty() && start.elapsed() < STOP_KILL_AFTER {
+                std::thread::sleep(Duration::from_millis(25));
+            }
+        }
+        g.install_pgid = 0;
+        g.installing = false;
         g.phase = SidecarPhase::Stopped;
         g.port = None;
         g.pgid = 0;
@@ -1169,7 +1268,8 @@ pub fn start_vite(
         return Err("ไม่พบ bun ที่แพ็กมากับแอป".into());
     }
     let hash = template_hash(bun_version);
-    ensure_deps(&s.bun, deps, &hash)?;
+    // S7: the cold install runs tracked (status `installing`, Stop cancels its tree).
+    ensure_deps_with(deps, &hash, |tmp| s.run_install(session, install_command(&s.bun, tmp)))?;
     if !s.is_live_start(session) {
         return Err(START_SUPERSEDED.into());
     }
@@ -1310,7 +1410,36 @@ pub(crate) fn lockfile_stamp() -> String {
     hex_sha256(&[include_bytes!("../../export-templates/vite-react/bun.lock")])
 }
 
-pub(crate) fn ensure_deps(bun: &Path, deps_root: &Path, hash: &str) -> Result<(), String> {
+/// S7: the cold install command (`bun install --frozen-lockfile` in `dir`).
+pub(crate) fn install_command(bun: &Path, dir: &Path) -> Command {
+    let mut cmd = Command::new(bun);
+    cmd.args(["install", "--frozen-lockfile"]).current_dir(dir);
+    cmd
+}
+
+/// S7 (unix): after the install leader exited, are live members of its group left that are surely ours (all in
+/// our own session — a group id is not reused while any member lives)? Windows: never (no reaped-pid taskkill).
+fn install_group_leftovers(pgid: i32) -> bool {
+    #[cfg(unix)]
+    {
+        let my_sid = unsafe { libc::getsid(0) };
+        let m = group_members(pgid);
+        !m.is_empty() && m.iter().all(|(_, sid)| *sid == my_sid)
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = pgid;
+        false
+    }
+}
+
+/// Shared deps (S7): install into `<hash>.tmp` with `install`, then rename to `<hash>` and stamp it. A failed or
+/// cancelled install leaves no `<hash>.tmp` behind.
+pub(crate) fn ensure_deps_with(
+    deps_root: &Path,
+    hash: &str,
+    install: impl FnOnce(&Path) -> Result<(), String>,
+) -> Result<(), String> {
     let dest = deps_root.join(hash);
     let stamp = dest.join(".ok");
     let lock_bytes = include_bytes!("../../export-templates/vite-react/bun.lock");
@@ -1340,15 +1469,9 @@ pub(crate) fn ensure_deps(bun: &Path, deps_root: &Path, hash: &str) -> Result<()
     fs::write(tmp.join("package.json"), include_bytes!("../../export-templates/vite-react/package.json"))
         .map_err(|e| disk_or(e))?;
     fs::write(tmp.join("bun.lock"), lock_bytes).map_err(|e| disk_or(e))?;
-    let out = Command::new(bun)
-        .args(["install", "--frozen-lockfile"])
-        .current_dir(&tmp)
-        .output()
-        .map_err(|e| install_err(&e.to_string()))?;
-    if !out.status.success() {
-        let msg = String::from_utf8_lossy(&out.stderr);
+    if let Err(e) = install(&tmp) {
         let _ = fs::remove_dir_all(&tmp);
-        return Err(install_err(&msg));
+        return Err(e);
     }
     fs::rename(&tmp, &dest).map_err(|e| {
         let _ = fs::remove_dir_all(&tmp);

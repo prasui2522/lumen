@@ -8,7 +8,7 @@ import { saveThenRun, viteRunNeedsSave } from "./vite-save-hint";
 import { PHASE_LABEL, peekSidecar, publishSidecar, showViteStop, stopSidecarAndRefresh, type SidecarStatus } from "./preview-sidecar";
 
 const ROOT = join(import.meta.dir, "..", "..");
-const st = (o: Partial<SidecarStatus>): SidecarStatus => ({ state: "stopped", port: null, pssMb: null, error: null, errorCode: null, session: null, ...o });
+const st = (o: Partial<SidecarStatus>): SidecarStatus => ({ state: "stopped", port: null, pssMb: null, error: null, errorCode: null, session: null, installing: false, ...o });
 
 describe("S6 (a) save before run", () => {
   test("Thai-first strings with English", () => {

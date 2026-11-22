@@ -4,19 +4,28 @@
 // The Tauri backend is a fake `__TAURI_INTERNALS__` that records every invoke.
 // Skipped, and reported as skipped, ONLY when no headless Chromium is installed.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { PageDocument } from "@/schema";
 import { createNode, insertNode } from "@/lib/document-ops";
 import { EMPTY } from "@/lib/a25-kinds.test";
-import { CHROME, bootBrowser, click, closeBrowser, openPage, rectOf, sleep, type Browser } from "@/lib/cdp-kit.test";
+import { CHROME, bootBrowser, click, closeBrowser, openPage, press, rectOf, sleep, type Browser } from "@/lib/cdp-kit.test";
 
 const ENTRY = join(import.meta.dir, "..", "components", "editor", "s6-vite-browser-entry.tsx");
 const BODY = `<div id="root" style="width:900px"></div>`;
+// S7: the CTA focus ring is a plain rule in index.css; give the page that rule and the theme colours it uses.
+const INDEX_CSS = readFileSync(join(import.meta.dir, "..", "index.css"), "utf8");
+const themeVars = (block: string) =>
+  ["--popover", "--foreground", "--primary"]
+    .map((v) => new RegExp(`${block}\\s*\\{[^}]*?(${v}:\\s*[^;]+;)`).exec(INDEX_CSS)?.[1] ?? "")
+    .join("");
+const CTA_RULE = /\.wb-cta-focus:focus-visible\s*\{[^}]*\}/.exec(INDEX_CSS)?.[0] ?? "";
+const CSS = `:root{${themeVars(":root")}}.dark{${themeVars("\\.dark")}}${CTA_RULE}`;
 
 let b: Browser | null = null;
 beforeAll(async () => {
   if (!CHROME) return;
-  b = await bootBrowser(ENTRY, BODY);
+  b = await bootBrowser(ENTRY, BODY, CSS);
   if (b.bundleError) throw new Error(b.bundleError);
 }, 60000);
 afterAll(() => closeBrowser(b));
@@ -34,7 +43,7 @@ function withText(content: string): PageDocument {
 const SAVED = withText("บันทึกแล้ว A");
 const EDITED = withText("แก้ไข B");
 
-type Fake = { status: Record<string, unknown>; saveFail?: boolean; saveDelay?: number; stopFail?: boolean };
+type Fake = { status: Record<string, unknown>; saveFail?: boolean; saveDelay?: number; stopFail?: boolean; hangStart?: boolean };
 const fakeTauri = (f: Fake) => `
 window.__calls = [];
 window.__fake = Object.assign({ saveFail: false, saveDelay: 0, stopFail: false }, ${JSON.stringify(f)});
@@ -50,9 +59,22 @@ window.__TAURI_INTERNALS__ = {
       return null;
     }
     if (cmd === "list_projects") return [];
-    if (cmd === "preview_sidecar_start") { f.status = { state: "running", port: 47301, pssMb: 12 }; return f.status; }
+    if (cmd === "preview_sidecar_start") {
+      // S7 hangStart: a cold install — the start call blocks (status: starting + installing) until Stop.
+      if (f.hangStart) {
+        f.status = { state: "starting", port: null, installing: true };
+        return new Promise((r) => { f.releaseStart = () => r(f.status); });
+      }
+      f.status = { state: "running", port: 47301, pssMb: 12 };
+      return f.status;
+    }
     if (cmd === "preview_sidecar_status") return f.status;
-    if (cmd === "preview_sidecar_stop") { if (f.stopFail) throw "STOP_FAILED"; f.status = { state: "stopped", port: null }; return null; }
+    if (cmd === "preview_sidecar_stop") {
+      if (f.stopFail) throw "STOP_FAILED";
+      f.status = { state: "stopped", port: null };
+      if (f.releaseStart) { f.releaseStart(); f.releaseStart = null; }
+      return null;
+    }
     return null;
   },
 };
@@ -62,9 +84,9 @@ new MutationObserver(() => {
 }).observe(document, { childList: true, subtree: true });
 `;
 
-type Setup = { state: { openDocument: PageDocument; savedDocument: PageDocument | null; dirty: boolean }; locale?: "th" | "en"; fake?: Fake };
+type Setup = { state: { openDocument: PageDocument; savedDocument: PageDocument | null; dirty: boolean }; locale?: "th" | "en"; fake?: Fake; header?: boolean };
 async function open(s: Setup) {
-  await openPage(b!, null, `window.__STATE=${JSON.stringify(s.state)};window.__LOCALE=${JSON.stringify(s.locale ?? "th")};${fakeTauri(s.fake ?? { status: { state: "stopped", port: null } })}`);
+  await openPage(b!, null, `window.__STATE=${JSON.stringify(s.state)};window.__LOCALE=${JSON.stringify(s.locale ?? "th")};window.__HEADER=${!!s.header};${fakeTauri(s.fake ?? { status: { state: "stopped", port: null } })}`);
 }
 const calls = () => b!.cdp.eval<string[]>(`window.__calls.filter((c) => c !== "preview_sidecar_status")`);
 const has = (testid: string) => b!.cdp.eval<boolean>(`!!document.querySelector('[data-testid="${testid}"]')`);
@@ -126,7 +148,8 @@ describe.skipIf(!CHROME)("S6 (a) save before run", () => {
     expect(await has("vite-stop")).toBe(true);
   });
 
-  test("a failed save shows the error and does not start", async () => {
+  // S7 item 4 (owed): the fake backend's save_project rejects → inline บันทึกไม่สำเร็จ, a real sonner toast, no start.
+  test("a failed save shows the error inline and as a toast, and does not start", async () => {
     await open({ state: DIRTY, locale: "en", fake: { status: { state: "stopped", port: null }, saveFail: true } });
     await clickId("vite-run");
     await sleep(200);
@@ -136,7 +159,17 @@ describe.skipIf(!CHROME)("S6 (a) save before run", () => {
     expect(c).toContain("save_project");
     expect(c).not.toContain("preview_sidecar_start");
     expect(await text('[data-testid="vite-run-save-notice"] [role="alert"]')).toBe("Save failed");
+    expect(await waitFor(async () => (await text("[data-sonner-toast]")).includes("Save failed"), 2000)).toBe(true);
+    expect(await b!.cdp.eval<string | null>(`document.querySelector("[data-sonner-toast]")?.getAttribute("data-type") ?? null`)).toBe("error");
     expect(await b!.cdp.eval<boolean>(`window.__stores.projects.getState().dirty`)).toBe(true);
+    // Thai too.
+    await open({ state: DIRTY, fake: { status: { state: "stopped", port: null }, saveFail: true } });
+    await clickId("vite-run");
+    await sleep(200);
+    await clickId("vite-save-and-run");
+    expect(await waitFor(async () => (await text("[data-sonner-toast]")).includes("บันทึกไม่สำเร็จ"), 2000)).toBe(true);
+    expect(await text('[data-testid="vite-run-save-notice"] [role="alert"]')).toBe("บันทึกไม่สำเร็จ");
+    expect(await calls()).not.toContain("preview_sidecar_start");
   });
 
   test("saved project: a plain click starts at once, with no notice and no save", async () => {
@@ -200,5 +233,167 @@ describe.skipIf(!CHROME)("S6 (b) Stop resets once the sidecar exits or frees its
     expect(await waitFor(async () => !(await has("vite-stop")), 600)).toBe(true);
     expect(await text('[data-testid="vite-run"]')).toBe("Run with Vite");
     expect(await calls()).toContain("preview_sidecar_stop");
+  });
+});
+
+// ---- S7 (Designer pass p11s6) ----
+
+const rect = (sel: string) => rectOf(b!.cdp, sel);
+const cls = (testid: string) => b!.cdp.eval<string>(`document.querySelector('[data-testid="${testid}"]')?.className ?? ""`);
+
+describe.skipIf(!CHROME)("S7 (1) install / start phases are visible, Stop cancels", () => {
+  test("cold install: spinner + กำลังติดตั้ง… in the button and the status bar, Stop shown, Stop cancels", async () => {
+    await open({ state: CLEAN, fake: { status: { state: "stopped", port: null }, hangStart: true } });
+    await clickId("vite-run");
+    // Immediately: a spinner and Stop (published before the backend answers).
+    await sleep(150);
+    expect(await has("vite-run-spinner")).toBe(true);
+    expect(await has("vite-stop")).toBe(true);
+    expect(await has("vite-bar-stop")).toBe(true);
+    // The status poll (2 s) then shows the install phase.
+    expect(await waitFor(async () => (await text('[data-testid="vite-run-label"]')) === "กำลังติดตั้ง…", 3500)).toBe(true);
+    expect(await text('[data-testid="vite-bar-label"]')).toBe("กำลังติดตั้ง…");
+    expect(await has("vite-bar-spinner")).toBe(true);
+    expect(await b!.cdp.eval<string | null>(`document.querySelector('[data-testid="vite-run"]').getAttribute("aria-busy")`)).toBe("true");
+    await clickId("vite-stop");
+    expect(await waitFor(async () => !(await has("vite-stop")), 1500)).toBe(true);
+    expect(await calls()).toContain("preview_sidecar_stop");
+    expect(await has("vite-run-spinner")).toBe(false);
+    expect(await has("vite-bar-spinner")).toBe(false);
+    expect(await text('[data-testid="vite-run-label"]')).toBe("รันด้วย Vite");
+    expect(await text('[data-testid="vite-bar-label"]')).toBe("หยุดแล้ว");
+  });
+
+  test("EN: Installing… then Starting…, Stop available in both phases", async () => {
+    await open({ state: CLEAN, locale: "en", fake: { status: { state: "starting", port: null, installing: true } } });
+    expect(await text('[data-testid="vite-run-label"]')).toBe("Installing…");
+    expect(await text('[data-testid="vite-bar-label"]')).toBe("Installing…");
+    expect(await has("vite-stop")).toBe(true);
+    await b!.cdp.eval(`window.__fake.status = { state: "starting", port: null, installing: false }`);
+    expect(await waitFor(async () => (await text('[data-testid="vite-run-label"]')) === "Starting…", 3500)).toBe(true);
+    expect(await text('[data-testid="vite-bar-label"]')).toBe("Starting…");
+    expect(await has("vite-stop")).toBe(true);
+    expect(await has("vite-run-spinner")).toBe(true);
+    await b!.cdp.eval(`window.__fake.status = { state: "running", port: 47301 }`);
+    expect(await waitFor(async () => (await text('[data-testid="vite-run-label"]')) === "Running with Vite", 3500)).toBe(true);
+    expect(await has("vite-run-spinner")).toBe(false);
+  });
+});
+
+describe.skipIf(!CHROME)("S7 (2) the save notice is a callout under the button", () => {
+  test("anchored below the run button, normal text size and colour, Thai line height, Esc hint", async () => {
+    await open({ state: DIRTY });
+    await clickId("vite-run");
+    await sleep(300);
+    const btn = await rect('[data-testid="vite-run"]');
+    const box = await rect('[data-testid="vite-run-save-notice"]');
+    expect(box.y).toBeGreaterThanOrEqual(btn.y + btn.h); // below the button
+    expect(box.y - (btn.y + btn.h)).toBeLessThan(24); // anchored, not floating away
+    expect(Math.abs(box.x - btn.x)).toBeLessThan(4); // start-aligned with the button
+    // Not inline in the toolbar any more: the toolbar row does not contain the notice.
+    expect(await b!.cdp.eval<boolean>(`!!document.querySelector('#toolbar [data-testid="vite-run-save-notice"]')`)).toBe(false);
+    const msg = await cls("vite-run-save-message");
+    expect(msg).toContain("text-sm");
+    expect(msg).toContain("leading-relaxed");
+    expect(msg).toContain("text-popover-foreground");
+    expect(msg).not.toContain("text-[11px]");
+    expect(msg).not.toContain("text-muted-foreground");
+    expect(await text('[data-testid="vite-run-esc-hint"]')).toBe("Esc เพื่อปิด");
+    // Focused CTA, Esc closes.
+    expect(await b!.cdp.eval<string | null>(`document.activeElement?.getAttribute("data-testid") ?? null`)).toBe("vite-save-and-run");
+    await b!.cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+    await b!.cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+    expect(await waitFor(async () => !(await has("vite-run-save-notice")), 1000)).toBe(true);
+    expect(await calls()).toEqual([]);
+  });
+
+  test("EN Esc hint", async () => {
+    await open({ state: DIRTY, locale: "en" });
+    await clickId("vite-run");
+    await sleep(300);
+    expect(await text('[data-testid="vite-run-esc-hint"]')).toBe("Esc to close");
+  });
+});
+
+describe.skipIf(!CHROME)("S7 (3) the teal CTA has a strong two-tone focus ring", () => {
+  const color = (v: string) =>
+    b!.cdp.eval<string>(`(()=>{const d=document.createElement('i');d.style.color='var(${v})';document.body.appendChild(d);const c=getComputedStyle(d).color;d.remove();return c})()`);
+  for (const dark of [false, true]) {
+    test(`${dark ? "dark" : "light"}: keyboard focus shows popover band + foreground ring`, async () => {
+      await open({ state: DIRTY });
+      if (dark) await b!.cdp.eval(`document.documentElement.classList.add("dark")`);
+      expect(CTA_RULE).not.toBe("");
+      // Keyboard path: focus the run button, Enter opens the callout and focuses the CTA (:focus-visible).
+      await b!.cdp.eval(`document.querySelector('[data-testid="vite-run"]').focus()`);
+      await b!.cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: "\r" });
+      await b!.cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
+      expect(await waitFor(() => has("vite-save-and-run"), 1000)).toBe(true);
+      await sleep(100);
+      expect(await b!.cdp.eval<boolean>(`document.activeElement.matches(".wb-cta-focus:focus-visible")`)).toBe(true);
+      const shadow = await b!.cdp.eval<string>(`getComputedStyle(document.activeElement).boxShadow`);
+      const pop = await color("--popover");
+      const fg = await color("--foreground");
+      // The theme colours really came from index.css (not an unset var falling back to the text colour).
+      expect(pop).not.toBe(fg);
+      expect(pop).toBe(dark ? "oklch(0.21 0.02 230)" : "oklch(0.995 0.008 210)");
+      expect(shadow).toBe(`${pop} 0px 0px 0px 2px, ${fg} 0px 0px 0px 4px`);
+    });
+  }
+});
+
+// S7.1 (Designer M1, an S6 regression): S7 moved ต้องบันทึกโปรเจกต์ก่อนรัน into a popover, and any open popover blocked
+// Ctrl/Cmd+S. The page here is a header with ViteRunButton and the top bar's REAL save control (SaveStatusButton),
+// plus the REAL Ctrl/Cmd+S handler EditorPage uses (useSaveShortcut).
+const CTRL = 2;
+const META = 4;
+async function saveKey(modifiers: number) {
+  await b!.cdp.send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "s", code: "KeyS", windowsVirtualKeyCode: 83, modifiers });
+  await b!.cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "s", code: "KeyS", windowsVirtualKeyCode: 83, modifiers });
+}
+/** The header's save control: บันทึก while dirty, บันทึกแล้ว once saved (the last button of the top bar). */
+const headerSave = () => b!.cdp.eval<string>(`[...document.querySelectorAll("header button")].pop()?.innerText.trim() ?? ""`);
+const allCalls = () => b!.cdp.eval<string[]>(`window.__calls`);
+/** Backend writes and starts only: the store's project-list refresh after a save is not counted. */
+const actions = async () => (await calls()).filter((c) => c !== "list_projects");
+
+describe.skipIf(!CHROME)("S7.1 Ctrl/Cmd+S while the save notice is open", () => {
+  for (const [name, mod, locale, saveLabel, savedLabel] of [
+    ["Ctrl+S", CTRL, "th", "บันทึก", "บันทึกแล้ว"],
+    ["Cmd+S", META, "en", "Save", "Saved"],
+  ] as const) {
+    test(`${name} saves once, the header reads ${savedLabel}, the notice closes, Vite is NOT started`, async () => {
+      await open({ state: DIRTY, header: true, locale });
+      expect(await headerSave()).toBe(saveLabel);
+      await clickId("vite-run");
+      expect(await waitFor(() => has("vite-run-save-notice"), 1000)).toBe(true);
+      // Focus is inside the notice (its CTA), as the Designer had it.
+      expect(await b!.cdp.eval<boolean>(`!!document.activeElement?.closest('[data-testid="vite-run-save-notice"]')`)).toBe(true);
+      await saveKey(mod);
+      expect(await waitFor(async () => (await headerSave()) === savedLabel, 2000)).toBe(true);
+      expect(await waitFor(async () => !(await has("vite-run-save-notice")), 1000)).toBe(true);
+      await sleep(600); // a start would have been called by now
+      expect(await actions()).toEqual(["save_project"]);
+      expect((await allCalls()).filter((c) => c === "preview_sidecar_start")).toEqual([]);
+      expect(await b!.cdp.eval<boolean>(`window.__stores.projects.getState().dirty`)).toBe(false);
+      expect(await has("vite-run")).toBe(true); // still รันด้วย Vite (not running)
+    });
+  }
+
+  test("guard: any OTHER open popover still blocks Ctrl+S (nothing saved); once it closes, Ctrl+S saves", async () => {
+    await open({ state: DIRTY, header: true });
+    await clickId("other-popover-trigger");
+    expect(await waitFor(() => has("other-popover"), 1000)).toBe(true);
+    await saveKey(CTRL);
+    await sleep(500);
+    expect(await actions()).toEqual([]);
+    expect(await headerSave()).toBe("บันทึก");
+    expect(await b!.cdp.eval<boolean>(`window.__stores.projects.getState().dirty`)).toBe(true);
+    expect(await has("other-popover")).toBe(true);
+    // Control: the same key with nothing open does save, so the block above came from the popover.
+    await press(b!.cdp, "Escape", "Escape", 27);
+    expect(await waitFor(async () => !(await has("other-popover")), 1000)).toBe(true);
+    await saveKey(CTRL);
+    expect(await waitFor(async () => (await headerSave()) === "บันทึกแล้ว", 2000)).toBe(true);
+    expect(await actions()).toEqual(["save_project"]);
   });
 });

@@ -162,7 +162,7 @@ fn s7_stamp_skips_install() {
     let dest = deps.join(hash);
     fs::create_dir_all(dest.join("node_modules")).unwrap();
     fs::write(dest.join(".ok"), lockfile_stamp()).unwrap();
-    ensure_deps(Path::new("/bin/false"), &deps, hash).unwrap();
+    ensure_deps_with(&deps, hash, |_| panic!("a valid stamp must skip the install")).unwrap();
     assert!(dest.join("node_modules").is_dir());
     let _ = fs::remove_dir_all(&deps);
 }
@@ -628,4 +628,155 @@ fn s4_link_fallback_order_and_thai_error() {
     assert!(rest.contains("สร้าง symlink ไม่ได้ (A required privilege is not held by the client. (os error 1314))"), "{e}");
     assert!(rest.contains(" และ สร้าง junction ไม่ได้ (Local NTFS volumes are required to complete the operation - x)"), "{e}");
     assert!(rest.contains("Developer Mode") && rest.contains("NTFS"), "{e}");
+}
+
+// ---- S7 (Designer pass p11s6): the cold install is a visible, cancellable phase ----
+
+#[cfg(unix)]
+fn s7b_fresh(s: &Sidecar) -> u64 {
+    match s.begin_start() {
+        StartGate::Fresh(n) => n,
+        StartGate::Existing(_) => panic!("expected a fresh start"),
+    }
+}
+
+#[cfg(unix)]
+fn s7b_wait_installing(s: &Sidecar, want: bool) -> bool {
+    let start = std::time::Instant::now();
+    while start.elapsed() < Duration::from_secs(5) {
+        if s.status().installing == want {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    false
+}
+
+/// A tree like `bun install` → children: leader + a subshell, both carrying `marker` in their cmdline.
+#[cfg(unix)]
+fn s7b_slow_tree(marker: &str) -> Command {
+    let mut cmd = Command::new("/bin/sh");
+    cmd.args(["-c", &format!("(while :; do sleep 1; done; : {marker}) & while :; do sleep 1; done; : {marker}")]);
+    cmd
+}
+
+#[cfg(unix)]
+#[test]
+fn s7b_install_phase_is_visible_then_cleared() {
+    let (s, cache) = a1_sidecar();
+    let session = s7b_fresh(&s);
+    let s2 = Arc::clone(&s);
+    let h = std::thread::spawn(move || {
+        let mut cmd = Command::new("/bin/sh");
+        cmd.args(["-c", "sleep 0.6"]);
+        s2.run_install(session, cmd)
+    });
+    assert!(s7b_wait_installing(&s, true), "status must say installing while the install runs");
+    assert_eq!(s.status().state, SidecarPhase::Starting);
+    let v = serde_json::to_value(s.status()).unwrap();
+    assert_eq!(v.get("installing"), Some(&serde_json::Value::Bool(true)), "camelCase field for the UI");
+    assert_eq!(h.join().unwrap(), Ok(()));
+    let st = s.status();
+    assert!(!st.installing, "installing clears when the install finished");
+    assert_eq!(st.state, SidecarPhase::Starting, "still starting (vite comes next)");
+    let _ = fs::remove_dir_all(&cache);
+}
+
+#[cfg(unix)]
+#[test]
+fn s7b_stop_during_install_kills_the_whole_tree_no_orphan() {
+    let (s, cache) = a1_sidecar();
+    let marker = format!("s7bmark{}", Uuid::new_v4().simple());
+    let session = s7b_fresh(&s);
+    let s2 = Arc::clone(&s);
+    let m2 = marker.clone();
+    let h = std::thread::spawn(move || s2.run_install(session, s7b_slow_tree(&m2)));
+    assert!(s7b_wait_installing(&s, true));
+    assert_eq!(a1_wait_count(&marker, 2), 2, "leader + child running");
+    s.stop();
+    // stop() waits for the group itself: nothing of the install is left when it returns.
+    assert_eq!(a1_count(&marker), 0, "no install process survives stop()");
+    assert_eq!(h.join().unwrap(), Err(START_SUPERSEDED.to_string()));
+    let st = s.status();
+    assert_eq!(st.state, SidecarPhase::Stopped);
+    assert!(!st.installing);
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(a1_count(&marker), 0, "no orphan later either");
+    let _ = fs::remove_dir_all(&cache);
+}
+
+#[cfg(unix)]
+#[test]
+fn s7b_install_failure_reports_the_install_error() {
+    let (s, cache) = a1_sidecar();
+    let session = s7b_fresh(&s);
+    let mut cmd = Command::new("/bin/sh");
+    cmd.args(["-c", "echo 'error: network unreachable' >&2; exit 3"]);
+    assert_eq!(s.run_install(session, cmd), Err("PREVIEW_OFFLINE_FIRST_INSTALL".to_string()));
+    assert!(!s.status().installing);
+    let _ = fs::remove_dir_all(&cache);
+}
+
+#[cfg(unix)]
+#[test]
+fn s7b_install_after_stop_spawns_nothing() {
+    let (s, cache) = a1_sidecar();
+    let marker = format!("s7bmark{}", Uuid::new_v4().simple());
+    let session = s7b_fresh(&s);
+    s.stop();
+    assert_eq!(s.run_install(session, s7b_slow_tree(&marker)), Err(START_SUPERSEDED.to_string()));
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!(a1_count(&marker), 0);
+    let _ = fs::remove_dir_all(&cache);
+}
+
+#[test]
+fn s7b_cancelled_install_leaves_no_tmp_and_no_stamp() {
+    let deps = std::env::temp_dir().join(format!("wb-s7b-{}", Uuid::new_v4().simple()));
+    let hash = "s7bhash";
+    let r = ensure_deps_with(&deps, hash, |tmp| {
+        assert!(tmp.join("package.json").is_file() && tmp.join("bun.lock").is_file());
+        Err(START_SUPERSEDED.to_string())
+    });
+    assert_eq!(r, Err(START_SUPERSEDED.to_string()));
+    assert!(!deps.join(format!("{hash}.tmp")).exists());
+    assert!(!deps.join(hash).exists());
+    let _ = fs::remove_dir_all(&deps);
+}
+
+/// The production path: `start_vite` with a fake, slow `bun` (its `install` never ends). Stop during the
+/// install cancels it: no process of the fake install is left, the start reports superseded, no temp deps dir.
+#[cfg(unix)]
+#[test]
+fn s7b_start_vite_cancel_during_fake_slow_install() {
+    use std::os::unix::fs::PermissionsExt;
+    let cache = std::env::temp_dir().join(format!("wb-s7bv-{}", Uuid::new_v4().simple()));
+    fs::create_dir_all(&cache).unwrap();
+    let marker = format!("s7bmark{}", Uuid::new_v4().simple());
+    let bun = cache.join("fake-bun");
+    fs::write(
+        &bun,
+        format!("#!/bin/sh\nexec /bin/sh -c '(while :; do sleep 1; done; : {marker}) & while :; do sleep 1; done; : {marker}'\n"),
+    )
+    .unwrap();
+    fs::set_permissions(&bun, fs::Permissions::from_mode(0o755)).unwrap();
+    let s = Sidecar::new(cache.clone(), cache.join("logs"), bun);
+    let ws = cache.join("ws");
+    let deps = cache.join("deps");
+    fs::create_dir_all(&ws).unwrap();
+    let session = s7b_fresh(&s);
+    let (s2, ws2, deps2) = (Arc::clone(&s), ws.clone(), deps.clone());
+    let h = std::thread::spawn(move || start_vite(&s2, session, &ws2, &deps2, "fake"));
+    assert!(s7b_wait_installing(&s, true), "start_vite exposes the install phase");
+    assert_eq!(a1_wait_count(&marker, 2), 2);
+    s.stop();
+    assert_eq!(a1_count(&marker), 0, "cancel leaves no install process");
+    assert_eq!(h.join().unwrap(), Err(START_SUPERSEDED.to_string()));
+    let st = s.status();
+    assert_eq!(st.state, SidecarPhase::Stopped);
+    assert!(!st.installing);
+    let hash = template_hash("fake");
+    assert!(!deps.join(format!("{hash}.tmp")).exists(), "no half-installed deps left");
+    assert!(!deps.join(&hash).exists());
+    let _ = fs::remove_dir_all(&cache);
 }

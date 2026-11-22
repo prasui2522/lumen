@@ -15,6 +15,8 @@ export type SidecarStatus = {
   errorCode: string | null;
   /** A1: start session id (concurrent starts during one start share it). */
   session: number | null;
+  /** S7: still installing the preview tools (cold `bun install`); Stop cancels it. */
+  installing?: boolean;
 };
 
 export const SIDECAR_IDLE_MS = 60_000;
@@ -49,6 +51,7 @@ const STOPPED: SidecarStatus = {
   error: null,
   errorCode: null,
   session: null,
+  installing: false,
 };
 
 export function normalizeStatus(raw: unknown): SidecarStatus {
@@ -64,7 +67,22 @@ export function normalizeStatus(raw: unknown): SidecarStatus {
     error: typeof s.error === "string" ? s.error : null,
     errorCode: typeof s.errorCode === "string" ? s.errorCode : null,
     session: typeof s.session === "number" ? s.session : null,
+    installing: phase === "starting" && s.installing === true,
   };
+}
+
+/**
+ * S7: the visible state. A start shows กำลังติดตั้ง… while the preview tools install (minutes on a cold machine),
+ * then กำลังเริ่ม…; other phases use PHASE_LABEL.
+ */
+export function sidecarPhaseLabel(s: SidecarStatus): string {
+  if (s.state === "starting") return s.installing ? "กำลังติดตั้ง…" : "กำลังเริ่ม…";
+  return PHASE_LABEL[s.state];
+}
+
+/** S7: published the moment รันด้วย Vite is clicked, so the spinner and [หยุด] show before the backend answers. */
+export function startingStatus(): SidecarStatus {
+  return { ...STOPPED, state: "starting" };
 }
 
 export function shouldPollPss(state: SidecarPhase): boolean {
@@ -174,6 +192,7 @@ export function parseStartError(e: unknown): SidecarStatus {
     error: fromCode || rest || raw,
     errorCode,
     session: null,
+    installing: false,
   };
 }
 

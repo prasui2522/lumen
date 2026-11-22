@@ -336,3 +336,12 @@
     backdrop-filter: none !important;
   }
 }
+/*
+ * S7: two-tone focus ring for the teal CTA (บันทึกแล้วรัน). The theme ring is ~1.1:1 on the teal button; here a
+ * popover-coloured inner band (adjacent to the button: light 4.84:1, dark 7.46:1) and a foreground outer ring
+ * (adjacent to the popover: light 17.04:1, dark 16.92:1). Unlayered, so it wins over the button's ring utilities.
+ */
+.wb-cta-focus:focus-visible {
+    outline: 2px solid transparent;
+    box-shadow: 0 0 0 2px var(--popover), 0 0 0 4px var(--foreground);
+}

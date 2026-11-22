@@ -1,11 +1,12 @@
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, ChevronRight, Download, PanelLeft, Search } from "lucide-react";
+import { ChevronRight, Download, PanelLeft, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { EditorMenubar } from "@/components/editor/EditorMenubar";
+import { SaveStatusButton } from "@/components/editor/SaveStatusButton";
 import { ModeSwitch } from "@/components/editor/ModeSwitch";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -109,10 +110,6 @@ export function EditorTopBar({
     ro.observe(el);
     return () => ro.disconnect();
   }, [hasTools]);
-
-  // `saving` is the store-wide busy flag (also true while opening); only a
-  // save of dirty edits shows the saving state.
-  const isSaving = !!saving && dirty;
 
   return (
     <header ref={headerRef} className="flex h-11 shrink-0 items-center gap-1.5 overflow-hidden border-b border-border bg-background px-2">
@@ -260,26 +257,7 @@ export function EditorTopBar({
         </TooltipTrigger>
         <TooltipContent>{t("exportTip")}</TooltipContent>
       </Tooltip>
-      {isSaving ? (
-        <Button type="button" variant="default" size="sm" disabled aria-busy>
-          <Spinner className="size-4" aria-hidden data-icon="inline-start" />
-          {t("saving")}
-        </Button>
-      ) : dirty ? (
-        <Button type="button" variant="default" size="sm" disabled={saving} onClick={onSave}>
-          <span
-            className="size-1.5 shrink-0 rounded-full bg-primary-foreground"
-            aria-hidden
-            data-icon="inline-start"
-          />
-          {t("save")}
-        </Button>
-      ) : (
-        <Button type="button" variant="ghost" size="sm" disabled>
-          <Check className="size-4" data-icon="inline-start" />
-          {t("saved")}
-        </Button>
-      )}
+      <SaveStatusButton dirty={dirty} saving={saving} onSave={onSave} />
     </header>
   );
 }

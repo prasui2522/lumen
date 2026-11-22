@@ -26,6 +26,25 @@ export function isOverlayOpen(root: Pick<ParentNode, "querySelectorAll"> = docum
   return [...root.querySelectorAll(OPEN_OVERLAY)].some(ownsKeyboard);
 }
 
+/**
+ * S7.1 (Designer M1): the ONE overlay that lets Ctrl/Cmd+S through is the รันด้วย Vite notice
+ * ต้องบันทึกโปรเจกต์ก่อนรัน: it asks for a save, so the save shortcut must work while it is open. It opts in with
+ * this explicit marker on its content. Every other overlay (dialogs, menus, other popovers) still blocks the
+ * shortcut, and isOverlayOpen above is unchanged for every other shortcut.
+ */
+export const SAVE_SHORTCUT_OK_ATTR = "data-wb-save-shortcut-ok";
+const SAVE_SHORTCUT_OK = `[${SAVE_SHORTCUT_OK_ATTR}]`;
+
+function letsSaveShortcutThrough(el: Element): boolean {
+  // The marked content itself (role=dialog) or the popper wrapper around it.
+  return el.hasAttribute(SAVE_SHORTCUT_OK_ATTR) || el.querySelector(SAVE_SHORTCUT_OK) !== null;
+}
+
+/** isOverlayOpen for Ctrl/Cmd+S only: an open overlay blocks the save shortcut unless it carries the marker. */
+export function isOverlayBlockingSave(root: Pick<ParentNode, "querySelectorAll"> = document): boolean {
+  return [...root.querySelectorAll(OPEN_OVERLAY)].some((el) => ownsKeyboard(el) && !letsSaveShortcutThrough(el));
+}
+
 /** Text-editable element inside an open overlay (keeps its own native text undo). */
 export function isEditableInOverlay(t: EventTarget | null): boolean {
   if (!(t instanceof HTMLElement)) return false;

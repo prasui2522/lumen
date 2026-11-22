@@ -4,16 +4,17 @@
  */
 import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { useEditorStore } from "@/stores/editor-store";
 import { useProjectsStore } from "@/stores/projects-store";
 import {
-  PHASE_LABEL,
   SIDECAR_PSS_POLL_MS,
   markHmrWritten,
   parseStartError,
   publishSidecar,
   shouldPollPss,
   showViteStop,
+  sidecarPhaseLabel,
   sidecarOpenLog,
   sidecarStart,
   sidecarStatus,
@@ -29,7 +30,8 @@ export function ViteStatusBar() {
   const announce = useEditorStore((s) => s.announce);
   const p = usePhrase();
   const locale = useLocale();
-  const lastPhase = useRef(st.state);
+  const label = sidecarPhaseLabel(st);
+  const lastLabel = useRef(label);
 
   useEffect(() => {
     if (!shouldPollPss(st.state)) return;
@@ -39,13 +41,14 @@ export function ViteStatusBar() {
     return () => window.clearInterval(id);
   }, [st.state]);
 
+  // S7: keyed on the label, so กำลังติดตั้ง… → กำลังเริ่ม… is announced too.
   useEffect(() => {
-    if (lastPhase.current === st.state) return;
-    lastPhase.current = st.state;
+    if (lastLabel.current === label) return;
+    lastLabel.current = label;
     // S9: crash/install uses role=alert on the banner — announce other states only.
     if (st.state === "error") return;
-    announce(p(PHASE_LABEL[st.state]));
-  }, [st.state, announce, p]);
+    announce(p(label));
+  }, [label, st.state, announce, p]);
 
   const stop = () => {
     void stopSidecarAndRefresh();
@@ -61,8 +64,9 @@ export function ViteStatusBar() {
       className="flex h-7 shrink-0 items-center gap-2 border-t border-border bg-muted/40 px-2 text-[11px] text-muted-foreground"
       data-vite-status-bar
     >
-      <span aria-live="polite" aria-atomic="true">
-        {p(PHASE_LABEL[st.state])}
+      {st.state === "starting" ? <Spinner className="size-3" aria-hidden="true" role="presentation" data-testid="vite-bar-spinner" /> : null}
+      <span aria-live="polite" aria-atomic="true" data-testid="vite-bar-label">
+        {p(label)}
       </span>
       <span aria-live="off">{pss}</span>
       {st.state === "error" && st.error ? (
