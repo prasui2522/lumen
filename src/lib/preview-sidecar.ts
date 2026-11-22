@@ -31,8 +31,12 @@ export const ERROR_THAI: Record<string, string> = {
   PREVIEW_CRASH: "ตัวอย่างหยุดทำงาน",
 };
 
+/**
+ * S6: the stopped state reads หยุดแล้ว / "Stopped" — "หยุด" is the Stop button (EN "Stop"), so a stopped bar used
+ * to look like a Stop label left behind after the port was freed.
+ */
 export const PHASE_LABEL: Record<SidecarPhase, string> = {
-  stopped: "หยุด",
+  stopped: "หยุดแล้ว",
   starting: "กำลังเริ่ม",
   running: "ทำงาน",
   error: "ผิดพลาด",
@@ -65,6 +69,14 @@ export function normalizeStatus(raw: unknown): SidecarStatus {
 
 export function shouldPollPss(state: SidecarPhase): boolean {
   return state === "starting" || state === "running";
+}
+
+/**
+ * S6: [หยุด] and the "running" label only while there is something to stop: starting, or running on a port.
+ * A sidecar that exited or freed its port reads as stopped, so the button goes back to รันด้วย Vite.
+ */
+export function showViteStop(s: SidecarStatus): boolean {
+  return s.state === "starting" || (s.state === "running" && s.port != null);
 }
 
 /**
@@ -226,6 +238,13 @@ export function useSidecarStatus(): SidecarStatus {
     () => snap,
     () => STOPPED,
   );
+}
+
+/** S6: stop, then always re-read and publish the status, even when the stop call itself failed. */
+export function stopSidecarAndRefresh(): Promise<void> {
+  return sidecarStop()
+    .catch(() => {})
+    .then(() => sidecarStatus().then(publishSidecar));
 }
 
 let lastHmrWrite = 0;

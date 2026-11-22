@@ -13,10 +13,11 @@ import {
   parseStartError,
   publishSidecar,
   shouldPollPss,
+  showViteStop,
   sidecarOpenLog,
   sidecarStart,
   sidecarStatus,
-  sidecarStop,
+  stopSidecarAndRefresh,
   useSidecarStatus,
 } from "@/lib/preview-sidecar";
 import { phraseIpcError } from "@/lib/ipc-error-i18n";
@@ -47,11 +48,7 @@ export function ViteStatusBar() {
   }, [st.state, announce, p]);
 
   const stop = () => {
-    void sidecarStop().then(() =>
-      sidecarStatus().then((s) => {
-        publishSidecar(s);
-      }),
-    );
+    void stopSidecarAndRefresh();
   };
 
   const pss =
@@ -71,8 +68,8 @@ export function ViteStatusBar() {
       {st.state === "error" && st.error ? (
         <span className="truncate text-destructive">{phraseIpcError(locale, st.error)}</span>
       ) : null}
-      {st.state === "running" || st.state === "starting" ? (
-        <Button type="button" size="xs" variant="ghost" onClick={stop}>
+      {showViteStop(st) ? (
+        <Button type="button" size="xs" variant="ghost" onClick={stop} data-testid="vite-bar-stop">
           {p("หยุด")}
         </Button>
       ) : null}

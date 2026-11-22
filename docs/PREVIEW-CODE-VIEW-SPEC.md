@@ -205,7 +205,7 @@ Editing comes in a later phase and covers `site.json` only.
   - The size is remembered per user in app settings, separately for each orientation.
   - Slice: **S3**.
 - **A4 Vite status bar:**
-  - Shows the state หยุด / กำลังเริ่ม / ทำงาน / ผิดพลาด (stopped / starting / running / error), the sidecar's PSS in MB, and a [หยุด (Stop)] button.
+  - Shows the state หยุดแล้ว / กำลังเริ่ม / ทำงาน / ผิดพลาด (Stopped / starting / running / error), the sidecar's PSS in MB, and a [หยุด (Stop)] button that shows only while starting or running. The stopped label is หยุดแล้ว / "Stopped" so it is not confused with the Stop action (S6 ruling, 2026-11-22).
   - PSS is polled through a Rust command every 2 s, only while vite is starting or running; there is no timer when it is stopped.
   - `aria-live="polite"` applies to state changes only. PSS ticks are in a separate node that is not live.
   - Lazy chunk.

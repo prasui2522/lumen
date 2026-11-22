@@ -16,7 +16,7 @@ const ROOT = join(import.meta.dir, "..", "..");
 
 describe("S6 sidecar helpers", () => {
   test("status labels and poll rule", () => {
-    expect(PHASE_LABEL.stopped).toBe("หยุด");
+    expect(PHASE_LABEL.stopped).toBe("หยุดแล้ว"); // S6: state, not the Stop button word
     expect(PHASE_LABEL.starting).toBe("กำลังเริ่ม");
     expect(PHASE_LABEL.running).toBe("ทำงาน");
     expect(PHASE_LABEL.error).toBe("ผิดพลาด");
@@ -62,7 +62,7 @@ describe("S6 sidecar helpers", () => {
     );
     expect(btn).toContain("รันด้วย Vite");
     expect(btn).toContain("หยุด");
-    expect(btn).toContain("sidecarStop");
+    expect(btn).toContain("stopSidecarAndRefresh"); // S6: stop, then always re-read the status
   });
 
   test("S8 HMR delay is 150 ms debounce and at most 4 writes/s", () => {
