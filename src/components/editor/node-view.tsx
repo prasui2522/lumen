@@ -269,7 +269,7 @@ export const NodeView = memo(function NodeView({ ctx, nodeId, slot, inRow }: Nod
   const node = ctx.document.nodes[nodeId];
   if (!node || !isVisible(node)) return null;
 
-  let style = resolvedStyle(node);
+  let style = resolvedStyle(node, ctx.document.meta);
   const ownStyle = node.style ?? {};
   // Kind default `width: 100%` on a row sibling takes the whole row, so the
   // other child (for example a copyright line) wraps and paints over the links.

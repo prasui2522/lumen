@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Exported site</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  <div id="wb-dark-toggle" role="group" aria-label="ธีม" style="position:fixed;right:12px;bottom:12px;z-index:50;display:flex;gap:4px;padding:4px;border-radius:8px;background:var(--background);color:var(--foreground);border:1px solid var(--border);font:12px ui-sans-serif,system-ui,sans-serif">
+<button type="button" data-wb-theme="system">ระบบ</button>
+<button type="button" data-wb-theme="light">สว่าง</button>
+<button type="button" data-wb-theme="dark">มืด</button>
+</div>
+<script>
+(function(){
+  var k="wb.export.theme";
+  function apply(v){
+    var d=v==="dark"||(v==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);
+    document.documentElement.classList.toggle("dark", d);
+    document.documentElement.classList.toggle("light", v==="light");
+  }
+  apply(localStorage.getItem(k)||"system");
+  var box=document.getElementById("wb-dark-toggle");
+  box.addEventListener("click", function(e){
+    var t=e.target.closest("[data-wb-theme]");
+    if(!t) return;
+    var v=t.getAttribute("data-wb-theme");
+    localStorage.setItem(k, v);
+    apply(v);
+  });
+})();
+</script>
+</body>
+</html>

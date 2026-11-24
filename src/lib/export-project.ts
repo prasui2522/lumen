@@ -37,7 +37,7 @@ export type ExportResult =
  */
 export async function exportOpenProject(): Promise<ExportResult> {
   const { openId, openName, openDocument, dirty } = useProjectsStore.getState();
-  if (!openId || !openDocument) throw new Error("ไม่มีโปรเจกต์ที่เปิดอยู่");
+  if (!openId || !openDocument) throw new Error(phrase(peekLocale(), "ไม่มีโปรเจกต์ที่เปิดอยู่"));
   const destPath = await save({
     // S9: the native save dialog title follows the UI language.
     title: phrase(peekLocale(), "ส่งออกเว็บไซต์"),

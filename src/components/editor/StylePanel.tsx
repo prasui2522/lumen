@@ -278,7 +278,7 @@ function PanelBody({
   onSegment: (segment: StyleSegment) => void;
 }) {
   const doc = useProjectsStore((s) => s.openDocument);
-  const eff = useMemo(() => resolvedStyle(node), [node]);
+  const eff = useMemo(() => resolvedStyle(node, doc?.meta), [node, doc?.meta]);
   const locked = !!doc && isContentLocked(doc, node);
   const typeLabel = useKindLabel()(node.type);
   const showLabel = useDisplayLayerLabel();
@@ -804,7 +804,7 @@ function NodePropsSection({ node, locked }: { node: Node; locked: boolean }) {
           <Suspense fallback={<div className="h-7" />}>
             <ButtonLinkField nodeId={node.id} value={p.href} disabled={locked} />
           </Suspense>
-          <FieldRow id="pf-newtab" label="เปิดแท็บใหม่" overridden={false} locked={locked}>
+          <FieldRow id="pf-newtab" label="เปิดแท็บใหม่" overridden={false} locked={locked} wrap>
             <Switch
               id="pf-newtab"
               size="lg"

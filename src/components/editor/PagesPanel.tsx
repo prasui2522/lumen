@@ -285,7 +285,7 @@ export function PagesPanel() {
                     variant="ghost"
                     size="icon-sm"
                     className="size-7 shrink-0"
-                    aria-label={`${p("ตัวเลือกหน้า")} ${page.name}`}
+                    aria-label={`${p("ตัวเลือกหน้า")} ${showLabel(page.name)}`}
                   >
                     <MoreHorizontal className="size-3.5" />
                   </Button>

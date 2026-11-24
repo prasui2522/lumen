@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Slider as SliderPrimitive } from "radix-ui";
 import { NumberField } from "@/components/editor/style/NumberField";
+import { usePhrase } from "@/lib/phrases";
 
 type Props = {
   id: string;
@@ -62,6 +63,8 @@ export function OpacityField({
   muted,
   keepFull = false,
 }: Props) {
+  // S9b: the thumb's accessible name follows the UI language like the FieldRow caption (Designer Low 1).
+  const tr = usePhrase();
   const pct = Math.round((value ?? 1) * 100);
   const [draft, setDraft] = useState<number | null>(null);
   const dragging = useRef(false);
@@ -140,7 +143,7 @@ export function OpacityField({
         </SliderPrimitive.Track>
         <SliderPrimitive.Thumb
           data-slot="slider-thumb"
-          aria-label={label}
+          aria-label={tr(label)}
           onBlur={finishDrag}
           className="relative block size-3 shrink-0 rounded-full border border-ring bg-white ring-ring/50 focus-visible:ring-ring transition-[color,box-shadow] select-none after:absolute after:-inset-2 hover:ring-3 focus-visible:ring-2 focus-visible:outline-hidden active:ring-3 disabled:pointer-events-none"
         />

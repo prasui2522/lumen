@@ -3,7 +3,7 @@
 //! and images under `public/assets/`.
 
 use crate::compiler::CompileOptions;
-use crate::defaults::{Node, NodeProps, PageDocument, ProjectPage};
+use crate::defaults::{Node, NodeProps, NodeType, PageDocument, ProjectPage};
 use serde::Serialize;
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
@@ -554,7 +554,7 @@ pub fn build_site_json_with_db(
         for node in page.nodes.values() {
             let name = crate::compiler::type_name(node.node_type);
             if !used.contains_key(name) {
-                let d = crate::defaults::default_styles(node.node_type);
+                let d = crate::defaults::default_styles_for(node.node_type, doc.meta.a13_colors());
                 used.insert(name, serde_json::to_value(&d).map_err(|e| format!("serialize defaults: {e}"))?);
             }
         }
@@ -640,7 +640,42 @@ pub fn build_kinds_css(doc: &PageDocument, opts: &CompileOptions) -> Result<Stri
         let pdoc = PageDocument { version: doc.version, meta: doc.meta.clone(), root: page.root.clone(), nodes: page.nodes.clone(), pages: Vec::new() };
         used.extend(crate::compiler::markup_kind_types(&pdoc, opts)?);
     }
-    let mut out = crate::compiler::markup_kinds_css(&used);
+    // S9b.1: A13 projects only (absent flag → the same bytes as before S9b).
+    let mut out = if doc.meta.a13_colors() {
+        use crate::compiler::{a13_dark_css, a13_export_css, page_attr_selector, page_surface, PageSurface};
+        let pages = pages_for_export(doc);
+        let (mut button, mut link) = (false, false);
+        for page in &pages {
+            for n in page.nodes.values() {
+                button |= n.node_type == NodeType::Button;
+                link |= n.node_type == NodeType::Link;
+            }
+        }
+        let mut css = a13_export_css(button, link);
+        // S9b.2 (Designer M2): the dark values follow the page's own surface, never the OS alone. A dark page gets
+        // them always; a see-through page (the body shows) only where the body is dark: `darkMode: "auto"` under a
+        // dark OS (not forced light) or `html.dark`. A white page keeps the light values under a dark OS.
+        if button || link {
+            let auto = dark_mode_auto(doc);
+            for page in &pages {
+                let Some(root) = page.nodes.get(&page.root) else { continue };
+                let scope = page_attr_selector(&page.id);
+                let scopes: Vec<(&str, &str, String)> = match page_surface(root) {
+                    PageSurface::Dark => vec![("", "", scope)],
+                    PageSurface::SeeThrough if auto => vec![
+                        ("@media (prefers-color-scheme: dark){", "}", format!(":root:not(.light) {scope}")),
+                        ("", "", format!("html.dark {scope}")),
+                    ],
+                    _ => Vec::new(),
+                };
+                css.push_str(&a13_dark_css(button, link, &scopes, false));
+            }
+        }
+        css
+    } else {
+        String::new()
+    };
+    out.push_str(&crate::compiler::markup_kinds_css(&used));
     out.push('\n');
     Ok(out)
 }

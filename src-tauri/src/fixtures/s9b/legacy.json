@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "meta": {
+    "title": "S9b export",
+    "lang": "th"
+  },
+  "root": "root",
+  "nodes": {
+    "root": {
+      "id": "root",
+      "type": "page",
+      "props": {
+        "type": "page",
+        "children": [
+          "b1",
+          "l1",
+          "b2",
+          "l2"
+        ]
+      },
+      "style": {
+        "padding": {
+          "t": 24,
+          "r": 24,
+          "b": 24,
+          "l": 24
+        }
+      }
+    },
+    "b1": {
+      "id": "b1",
+      "type": "button",
+      "props": {
+        "type": "button",
+        "label": "A13 button"
+      },
+      "style": {}
+    },
+    "l1": {
+      "id": "l1",
+      "type": "link",
+      "props": {
+        "type": "link",
+        "label": "A13 link",
+        "href": "https://example.com/"
+      },
+      "style": {}
+    },
+    "b2": {
+      "id": "b2",
+      "type": "button",
+      "props": {
+        "type": "button",
+        "label": "Own button"
+      },
+      "style": {
+        "backgroundColor": "#dc2626",
+        "color": "#ffffff"
+      }
+    },
+    "l2": {
+      "id": "l2",
+      "type": "link",
+      "props": {
+        "type": "link",
+        "label": "Own link",
+        "href": "https://example.com/own"
+      },
+      "style": {
+        "color": "#16a34a"
+      }
+    }
+  }
+}

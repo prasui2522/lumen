@@ -16,6 +16,7 @@ import type {
   StateStyle,
   StyleBreakpoint,
   StyleProps,
+  PageMeta,
 } from "@/schema";
 import {
   A2_LAYOUT_DEFAULTS,
@@ -23,11 +24,11 @@ import {
   A5_LAYOUT_DEFAULTS,
   ASPECT_RATIOS,
   DEFAULT_CONTAINER_PROPS,
-  DEFAULT_STYLES,
   HEADING_FONT_SIZE,
   LIST_MARKERS,
   NODE_STATE_NAMES,
   STATE_PAINT_KEYS,
+  defaultStylesFor,
   getChildren,
   isContainerType,
   isLocked,
@@ -1034,15 +1035,21 @@ function valuesEqual(a: unknown, b: unknown): boolean {
 export function styleDefault<K extends StyleKey>(
   node: Node,
   key: K,
+  meta?: Pick<PageMeta, "defaultColors"> | null,
 ): StyleProps[K] | undefined {
   if (key === "fontSize" && node.props.type === "heading") {
     return HEADING_FONT_SIZE[node.props.level] as StyleProps[K];
   }
-  return DEFAULT_STYLES[node.type][key];
+  return defaultStylesFor(node.type, meta)[key];
 }
 
-export function isDefaultValue(node: Node, key: StyleKey, value: unknown) {
-  return valuesEqual(value, styleDefault(node, key));
+export function isDefaultValue(
+  node: Node,
+  key: StyleKey,
+  value: unknown,
+  meta?: Pick<PageMeta, "defaultColors"> | null,
+) {
+  return valuesEqual(value, styleDefault(node, key, meta));
 }
 
 function replaceNode(doc: PageDocument, node: Node): PageDocument {
@@ -1083,7 +1090,7 @@ export function setNodeStyle<K extends StyleKey>(
   if (!node || isContentLocked(doc, node)) return null;
   const prevStyle = node.style ?? {};
   const had = Object.prototype.hasOwnProperty.call(prevStyle, key);
-  const store = value !== undefined && !isDefaultValue(node, key, value);
+  const store = value !== undefined && !isDefaultValue(node, key, value, doc.meta);
   if (!store && !had) return null;
   if (store && had && JSON.stringify(prevStyle[key]) === JSON.stringify(value)) {
     return null;
@@ -1116,7 +1123,7 @@ export function setNodeBreakpointStyle<K extends StyleKey>(
   if (!node || isContentLocked(doc, node)) return null;
   const current = node.styleBreakpoints?.[bp];
   const had = !!current && Object.prototype.hasOwnProperty.call(current, key);
-  const base = resolvedStyle(node)[key];
+  const base = resolvedStyle(node, doc.meta)[key];
   // Opacity's shown base is 1 when the key is absent (CSS initial).
   const sameAsBase =
     value !== undefined &&

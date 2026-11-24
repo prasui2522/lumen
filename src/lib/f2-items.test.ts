@@ -51,7 +51,8 @@ describe("D3 / D4 table dialog", () => {
     expect(te).toContain("preventDefault");
     expect(src("components/editor/StylePanel.tsx")).toContain("returnFocusRef={tableEditBtn}");
     expect(src("components/editor/StylePanel.tsx")).toMatch(/ref=\{tableEditBtn\}/);
-    expect(src("components/ui/dialog.tsx")).toContain('<span className="sr-only">{closeLabel}</span>');
+    // S9b: the default name follows the UI language (messages.ts "close"); an explicit closeLabel still wins.
+    expect(src("components/ui/dialog.tsx")).toContain('<span className="sr-only">{closeLabel ?? t("close")}</span>');
   });
 });
 

@@ -100,14 +100,17 @@ export function useBoxSpacing({
 
   const footer = linked ? null : (
     <div
-      className="grid grid-cols-4 gap-1"
+      className="grid grid-cols-4 gap-x-1.5 gap-y-1"
       role="group"
       aria-labelledby={labelledBy}
       aria-label={labelledBy ? undefined : tr(label)}
     >
       {SIDES.map(({ k, label: sl }) => (
         <div key={k} className="min-w-0">
-          <div className="mb-0.5 text-center text-[11px] text-muted-foreground">{tr(sl)}</div>
+          {/* S9b: each side caption stays inside its own cell ("Bottom" / "Left" ran together in EN). */}
+          <div className="mb-0.5 truncate text-center text-[11px] text-muted-foreground" title={tr(sl)}>
+            {tr(sl)}
+          </div>
           <NumberField
             id={`${id}-${k}`}
             ariaLabel={`${tr(label)} ${tr(sl)}`}

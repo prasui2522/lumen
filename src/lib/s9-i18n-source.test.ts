@@ -29,6 +29,7 @@ export const ALLOWLIST: Record<string, string> = {
   "components/editor/s6-vite-browser-entry.tsx": "test bundle entry for s6 browser tests (fixture copy, not app UI)",
   "components/editor/s8-focus-browser-entry.tsx": "test bundle entry for s8 browser tests (fixture copy, not app UI)",
   "components/editor/a25-error-entry.tsx": "test bundle entry for a25 error-page tests (fixture copy, not app UI)",
+  "components/editor/s9b-lows-browser-entry.tsx": "test bundle entry for s9b browser tests (fixture copy, not app UI)",
 };
 
 /** Attributes whose value is read out or shown as chrome: a literal here must go through tr(). */

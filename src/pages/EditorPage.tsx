@@ -315,14 +315,16 @@ export function EditorPage() {
       const r = await exportOpenProject();
       if (r.status === "done") {
         if (openId) setLastExportDest(openId, r.destPath);
+        // S9b: same keys as the .sql export; the file name stays as is.
         toast.success(
-          r.includedUnsaved
-            ? `ส่งออกแล้ว: ${r.fileName} (รวมการแก้ไขที่ยังไม่บันทึก)`
-            : `ส่งออกแล้ว: ${r.fileName}`,
+          tr(r.includedUnsaved ? "ส่งออกแล้ว: {name} (รวมการแก้ไขที่ยังไม่บันทึก)" : "ส่งออกแล้ว: {name}").replace(
+            "{name}",
+            () => r.fileName,
+          ),
         );
       }
     } catch (e) {
-      toast.error(`ส่งออกไม่สำเร็จ: ${errMessage(e)}`);
+      toast.error(tr("ส่งออกไม่สำเร็จ: {message}").replace("{message}", () => errMessage(e)));
     } finally {
       setExporting(false);
     }

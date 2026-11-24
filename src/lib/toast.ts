@@ -23,4 +23,12 @@ export const toast = {
   error(message: string) {
     sonner.error(phrase(peekLocale(), message), { duration: ERROR_MS });
   },
+  /** S9b: neutral toast (no icon) with an optional second line; both follow the UI language like the others. */
+  message(message: string, description?: string) {
+    const locale = peekLocale();
+    sonner.message(phrase(locale, message), {
+      description: description === undefined ? undefined : phrase(locale, description),
+      duration: OK_MS,
+    });
+  },
 };

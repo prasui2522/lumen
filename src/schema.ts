@@ -44,6 +44,11 @@ export type PageMeta = {
   favicon?: AssetRef;
   /** S5: export dark mode. Absent or `"off"` leaves zip bytes unchanged. */
   darkMode?: "off" | "auto";
+  /**
+   * S9b / A13 (docs/A13-DEFAULT-COLOURS.md): set by `create_project` on NEW projects only. Absent keeps the original
+   * button / link defaults, so a saved project never changes colour (no migration).
+   */
+  defaultColors?: "a13";
 };
 
 export type AssetRef = {
@@ -1527,12 +1532,33 @@ export function isLocked(node: Node): boolean {
   return node.locked === true;
 }
 
+/** S9b / A13 AA defaults (mirrors src-tauri defaults.rs). Hover / active / focus live in the compiled CSS. */
+export const A13_BUTTON_BG = "#0369a1";
+export const A13_BUTTON_HOVER_BG = "#075985";
+export const A13_BUTTON_ACTIVE_BG = "#0c4a6e";
+export const A13_LINK = "#0369a1";
+export const A13_LINK_HOVER = "#075985";
+export const A13_FOCUS_RING = "#0369a1";
+
+export function isA13Colors(meta?: Pick<PageMeta, "defaultColors"> | null): boolean {
+  return meta?.defaultColors === "a13";
+}
+
+/** Type defaults for this project: A13 projects swap the button background and link colour only. */
+export function defaultStylesFor(type: NodeType, meta?: Pick<PageMeta, "defaultColors"> | null): StyleProps {
+  const base = DEFAULT_STYLES[type];
+  if (!isA13Colors(meta)) return base;
+  if (type === "button") return { ...base, backgroundColor: A13_BUTTON_BG };
+  if (type === "link") return { ...base, color: A13_LINK };
+  return base;
+}
+
 /**
  * Resolve effective style for canvas / preview.
  * Does not apply spacer height — use props.size for that at render time.
  */
-export function resolvedStyle(node: Node): StyleProps {
-  const base: StyleProps = { ...DEFAULT_STYLES[node.type] };
+export function resolvedStyle(node: Node, meta?: Pick<PageMeta, "defaultColors">): StyleProps {
+  const base: StyleProps = { ...defaultStylesFor(node.type, meta) };
 
   if (node.type === "heading" && node.props.type === "heading") {
     base.fontSize = HEADING_FONT_SIZE[node.props.level];

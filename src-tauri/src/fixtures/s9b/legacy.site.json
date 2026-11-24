@@ -1,0 +1,198 @@
+{
+  "baseDefaults": {
+    "button": {
+      "backgroundColor": "#0ea5e9",
+      "borderRadius": 8.0,
+      "borderStyle": "none",
+      "borderWidth": 0.0,
+      "color": "#ffffff",
+      "display": "inline-block",
+      "fontSize": 16.0,
+      "fontWeight": 600,
+      "lineHeight": "1.25",
+      "margin": 0.0,
+      "padding": {
+        "b": 10.0,
+        "l": 16.0,
+        "r": 16.0,
+        "t": 10.0
+      },
+      "textAlign": "center"
+    },
+    "link": {
+      "color": "#0284c7",
+      "display": "inline",
+      "fontSize": 16.0,
+      "fontWeight": 500,
+      "margin": 0.0,
+      "padding": 0.0,
+      "textAlign": "left"
+    },
+    "page": {
+      "backgroundColor": "#ffffff",
+      "color": "#0f172a",
+      "display": "block",
+      "fontFamily": "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+      "fontSize": 16.0,
+      "lineHeight": "1.5",
+      "margin": 0.0,
+      "minHeight": "100%",
+      "padding": 0.0,
+      "width": "100%"
+    }
+  },
+  "headingFontSizes": [
+    40.0,
+    32.0,
+    28.0,
+    24.0,
+    20.0,
+    18.0
+  ],
+  "meta": {
+    "lang": "th",
+    "title": "S9b export"
+  },
+  "nodes": {
+    "b1": {
+      "id": "b1",
+      "props": {
+        "label": "A13 button",
+        "type": "button"
+      },
+      "style": {},
+      "type": "button"
+    },
+    "b2": {
+      "id": "b2",
+      "props": {
+        "label": "Own button",
+        "type": "button"
+      },
+      "style": {
+        "backgroundColor": "#dc2626",
+        "color": "#ffffff"
+      },
+      "type": "button"
+    },
+    "l1": {
+      "id": "l1",
+      "props": {
+        "href": "https://example.com/",
+        "label": "A13 link",
+        "type": "link"
+      },
+      "style": {},
+      "type": "link"
+    },
+    "l2": {
+      "id": "l2",
+      "props": {
+        "href": "https://example.com/own",
+        "label": "Own link",
+        "type": "link"
+      },
+      "style": {
+        "color": "#16a34a"
+      },
+      "type": "link"
+    },
+    "root": {
+      "id": "root",
+      "props": {
+        "children": [
+          "b1",
+          "l1",
+          "b2",
+          "l2"
+        ],
+        "type": "page"
+      },
+      "style": {
+        "padding": {
+          "b": 24.0,
+          "l": 24.0,
+          "r": 24.0,
+          "t": 24.0
+        }
+      },
+      "type": "page"
+    }
+  },
+  "pages": [
+    {
+      "id": "home",
+      "name": "หน้าแรก",
+      "nodes": {
+        "b1": {
+          "id": "b1",
+          "props": {
+            "label": "A13 button",
+            "type": "button"
+          },
+          "style": {},
+          "type": "button"
+        },
+        "b2": {
+          "id": "b2",
+          "props": {
+            "label": "Own button",
+            "type": "button"
+          },
+          "style": {
+            "backgroundColor": "#dc2626",
+            "color": "#ffffff"
+          },
+          "type": "button"
+        },
+        "l1": {
+          "id": "l1",
+          "props": {
+            "href": "https://example.com/",
+            "label": "A13 link",
+            "type": "link"
+          },
+          "style": {},
+          "type": "link"
+        },
+        "l2": {
+          "id": "l2",
+          "props": {
+            "href": "https://example.com/own",
+            "label": "Own link",
+            "type": "link"
+          },
+          "style": {
+            "color": "#16a34a"
+          },
+          "type": "link"
+        },
+        "root": {
+          "id": "root",
+          "props": {
+            "children": [
+              "b1",
+              "l1",
+              "b2",
+              "l2"
+            ],
+            "type": "page"
+          },
+          "style": {
+            "padding": {
+              "b": 24.0,
+              "l": 24.0,
+              "r": 24.0,
+              "t": 24.0
+            }
+          },
+          "type": "page"
+        }
+      },
+      "path": "/",
+      "root": "root"
+    }
+  ],
+  "root": "root",
+  "version": 1
+}

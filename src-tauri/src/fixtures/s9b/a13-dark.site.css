@@ -1,0 +1,20 @@
+
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    --background: #0f172a;
+    --foreground: #f8fafc;
+    --muted: #94a3b8;
+    --border: #334155;
+    --primary: #f8fafc;
+    --primary-foreground: #0f172a;
+  }
+}
+html.dark {
+  --background: #0f172a;
+  --foreground: #f8fafc;
+  --muted: #94a3b8;
+  --border: #334155;
+  --primary: #f8fafc;
+  --primary-foreground: #0f172a;
+}

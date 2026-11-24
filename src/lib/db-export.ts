@@ -35,6 +35,12 @@ const defaults: SqlExportDeps = {
 
 const baseName = (p: string) => p.split(/[\\/]/).pop() || p;
 const errMessage = (e: unknown) => (e instanceof Error ? e.message : String(e));
+/** S9b: the fixed part follows the UI language; `{…}` slots keep the dynamic text (Thai output byte-identical). */
+function fill(th: string, vars: Record<string, string>): string {
+  let out = phrase(peekLocale(), th);
+  for (const [k, v] of Object.entries(vars)) out = out.replace(`{${k}}`, () => v);
+  return out;
+}
 
 export async function exportSql(
   model: DbModel,
@@ -46,7 +52,12 @@ export async function exportSql(
   if (first) {
     // Table-less errors (e.g. 0 tables, decision 7) have no table part.
     const t = first.tableId ? model.tables.find((x) => x.id === first.tableId) : undefined;
-    deps.toast.error(t ? `ส่งออกไม่ได้: ${t.name || "(ไม่มีชื่อ)"} — ${first.message}` : `ส่งออกไม่ได้: ${first.message}`);
+    const message = phrase(peekLocale(), first.message);
+    deps.toast.error(
+      t
+        ? fill("ส่งออกไม่ได้: {table} — {message}", { table: t.name || phrase(peekLocale(), "(ไม่มีชื่อ)"), message })
+        : fill("ส่งออกไม่ได้: {message}", { message }),
+    );
     return { status: "invalid", tableId: first.tableId ?? null };
   }
   let dest: string | null;
@@ -58,17 +69,17 @@ export async function exportSql(
       filters: [{ name: "SQL", extensions: ["sql"] }],
     });
   } catch (e) {
-    deps.toast.error(`ส่งออกไม่สำเร็จ: ${errMessage(e)}`);
+    deps.toast.error(fill("ส่งออกไม่สำเร็จ: {message}", { message: errMessage(e) }));
     return { status: "failed" };
   }
   if (!dest) return { status: "cancelled" };
   try {
     const written = (await deps.invoke("db_sql_export", { model, destPath: dest })) as string;
     const name = baseName(written);
-    deps.toast.success(unsaved ? `ส่งออกแล้ว: ${name} (รวมการแก้ไขที่ยังไม่บันทึก)` : `ส่งออกแล้ว: ${name}`);
+    deps.toast.success(fill(unsaved ? "ส่งออกแล้ว: {name} (รวมการแก้ไขที่ยังไม่บันทึก)" : "ส่งออกแล้ว: {name}", { name }));
     return { status: "done" };
   } catch (e) {
-    deps.toast.error(`ส่งออกไม่สำเร็จ: ${errMessage(e)}`);
+    deps.toast.error(fill("ส่งออกไม่สำเร็จ: {message}", { message: errMessage(e) }));
     return { status: "failed" };
   }
 }

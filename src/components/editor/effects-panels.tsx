@@ -1287,7 +1287,7 @@ export function FilterEditor({
           {tr("ฉากหลังเบลอเปลืองหน่วยความจำ ใช้เท่าที่จำเป็น")}
         </p>
       </div>
-      <FieldRow id="fx-bf-blur" label="เบลอฉากหลัง" overridden={false} locked={locked}>
+      <FieldRow id="fx-bf-blur" label="เบลอฉากหลัง" overridden={false} locked={locked} wrap>
         <NumberField
           id="fx-bf-blur"
           value={b.blur ?? 0}

@@ -25,6 +25,8 @@ type Props = {
   group?: boolean;
   /** Caption on its own line, control full width below (wide clusters). */
   stacked?: boolean;
+  /** S9b: a long caption wraps to two lines instead of truncating (e.g. "Backdrop blur"). */
+  wrap?: boolean;
 };
 
 export const fieldLabelId = (id: string) => `${id}-label`;
@@ -41,6 +43,7 @@ export function FieldRow({
   footer,
   group,
   stacked,
+  wrap,
 }: Props) {
   const p = usePhrase();
   const shownLabel = p(label);
@@ -59,7 +62,7 @@ export function FieldRow({
           overridden ? "bg-primary" : "bg-transparent",
         )}
       />
-      <span className="truncate">{shownLabel}</span>
+      <span className={wrap ? "line-clamp-2 leading-tight break-words" : "truncate"}>{shownLabel}</span>
     </>
   );
   const captionEl = group ? (

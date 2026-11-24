@@ -24,7 +24,8 @@ import {
   buildHintLines,
 } from "@/lib/form-db";
 import { ensurePages, syncOpenIntoPages } from "@/lib/project-pages";
-import { toast } from "sonner";
+// S9b: through lib/toast (phrase() in the UI language), never sonner directly (s9-i18n-source rule 6).
+import { toast } from "@/lib/toast";
 
 export function FormDbActions() {
   const p = usePhrase();
@@ -113,16 +114,17 @@ export function FormDbActions() {
               if (!doc) return;
               const result = buildAdminPack(syncOpenIntoPages(ensurePages(doc)), model, { mode: "auto" });
               if (result.pages.length === 0) {
-                toast.message(p("ไม่มีหน้าใหม่ที่จะสร้าง"), {
-                  description: result.skipped.length
-                    ? `ข้ามแล้ว ${result.skipped.length} รายการ`
+                toast.message(
+                  p("ไม่มีหน้าใหม่ที่จะสร้าง"),
+                  result.skipped.length
+                    ? p("ข้ามแล้ว {n} รายการ").replace("{n}", String(result.skipped.length))
                     : undefined,
-                });
+                );
                 return;
               }
               pushPages(result.pages);
               if (result.skipped.length) {
-                toast.message(`ข้ามหน้าที่แก้แล้ว ${result.skipped.length} รายการ`);
+                toast.message(p("ข้ามหน้าที่แก้แล้ว {n} รายการ").replace("{n}", String(result.skipped.length)));
               }
             }}
           >

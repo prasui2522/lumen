@@ -16,7 +16,7 @@ const THAI = /[\u0E00-\u0E7F]/;
 /** A sample of S9 keys and their English (also guards against an EN entry being dropped). */
 const SAMPLE: [string, string][] = [
   ["บันทึกการเปลี่ยนแปลงไหม", "Save changes?"],
-  ["ไม่บันทึก", "Don't save"],
+  ["ไม่บันทึก", "Don't Save"],
   ["ปรับขนาดแผง", "Resize panel"],
   ["ปรับขนาดแผงแยก (Resize split)", "Resize split"],
   ["ผืนผ้าใบ", "Canvas"],
@@ -28,7 +28,7 @@ const SAMPLE: [string, string][] = [
   ["ความโปร่งของสี", "Color opacity"],
   ["บันทึกไม่สำเร็จ — ยังไม่ได้ออกจากหน้านี้", "Save failed. You are still on this page."],
   ["ข้อความว่างไม่ได้ — คงข้อความเดิมไว้", "Text cannot be empty. The original text was kept."],
-  ["เปิดตัวแก้ไขไม่ได้", "The editor could not open"],
+  ["เปิดตัวแก้ไขไม่ได้", "The editor could not be opened"],
   ["ฉากหลังเบลอเปลืองหน่วยความจำ ใช้เท่าที่จำเป็น", "Backdrop blur uses a lot of memory. Use it only where needed."],
 ];
 
@@ -133,13 +133,13 @@ describe.skipIf(!CHROME && ALLOW_NO_CHROME)("S9 EN mode in a real Chromium", () 
 
   test("English: converted text, aria-labels and the toast are English, with no Thai left on screen", async () => {
     const r = await load("en");
-    expect(r.error).toContain("The editor could not open");
+    expect(r.error).toContain("The editor could not be opened");
     expect(r.error).toContain("Technical details");
     expect(r.error).toContain("Reload");
     expect(r.error).toContain("Back to projects");
     expect(r.dialog).toContain("Save changes?");
     expect(r.dialog).toContain("You have unsaved changes. If you close without saving, they will be lost.");
-    expect(r.dialog).toContain("Don't save");
+    expect(r.dialog).toContain("Don't Save");
     expect(r.split).toBe("Resize split");
     expect(r.borderToggle).toBe("Border per side");
     expect(r.cornerToggle).toBe("Radius per corner");

@@ -108,10 +108,36 @@ pub struct PageMeta {
     /// S5: `"auto"` adds export dark tokens + a ระบบ/สว่าง/มืด toggle. Absent/`off` = unchanged bytes.
     #[serde(default, skip_serializing_if = "skip_dark_mode")]
     pub dark_mode: Option<String>,
+    /// S9b / A13 (docs/A13-DEFAULT-COLOURS.md, Option A): `"a13"` = the AA button / link default colours. Set ONLY on a
+    /// project created after A13 (db.rs `empty_page_document`). Absent = the original defaults, so a saved project keeps
+    /// its colours (stored and default) byte for byte; nothing ever adds this to an existing document (no migration).
+    #[serde(default, skip_serializing_if = "skip_default_colors")]
+    pub default_colors: Option<String>,
 }
 
 fn skip_dark_mode(v: &Option<String>) -> bool {
     !matches!(v.as_deref(), Some("auto"))
+}
+
+fn skip_default_colors(v: &Option<String>) -> bool {
+    !matches!(v.as_deref(), Some(A13_DEFAULT_COLORS))
+}
+
+/// S9b / A13: the `meta.defaultColors` value of a project created with the AA defaults.
+pub const A13_DEFAULT_COLORS: &str = "a13";
+/// A13 Option A (sky-700 / 800 / 900). Ratios against `#ffffff`: 5.93 / 7.56 / 9.46 : 1.
+pub const A13_BUTTON_BG: &str = "#0369a1";
+pub const A13_BUTTON_HOVER_BG: &str = "#075985";
+pub const A13_BUTTON_ACTIVE_BG: &str = "#0c4a6e";
+pub const A13_LINK: &str = "#0369a1";
+pub const A13_LINK_HOVER: &str = "#075985";
+pub const A13_FOCUS_RING: &str = "#0369a1";
+
+impl PageMeta {
+    /// True when the project was created with the A13 AA default colours.
+    pub fn a13_colors(&self) -> bool {
+        self.default_colors.as_deref() == Some(A13_DEFAULT_COLORS)
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -2235,7 +2261,26 @@ pub fn default_styles(node_type: NodeType) -> StyleProps {
 /// Merge type defaults under `node.style`. Heading level sets default fontSize.
 /// Spacer height still comes from `NodeProps::Spacer { size }` at render time.
 pub fn resolved_style(node: &Node) -> StyleProps {
-    let mut base = default_styles(node.node_type);
+    resolved_style_for(node, false)
+}
+
+/// S9b / A13: the type defaults of a project (`a13` = `meta.a13_colors()`). Only the Button background and the Link
+/// colour differ; every other kind and key is `default_styles`.
+pub fn default_styles_for(node_type: NodeType, a13: bool) -> StyleProps {
+    let mut s = default_styles(node_type);
+    if a13 {
+        match node_type {
+            NodeType::Button => s.background_color = Some(A13_BUTTON_BG.into()),
+            NodeType::Link => s.color = Some(A13_LINK.into()),
+            _ => {}
+        }
+    }
+    s
+}
+
+/// `resolved_style` over the project's type defaults (`default_styles_for`).
+pub fn resolved_style_for(node: &Node, a13: bool) -> StyleProps {
+    let mut base = default_styles_for(node.node_type, a13);
 
     if let NodeProps::Heading { level, .. } = &node.props {
         base.font_size = Some(heading_font_size(*level));
@@ -2432,6 +2477,7 @@ mod b7_states_tests {
                 lang: None,
                 favicon: None,
                 dark_mode: None,
+                default_colors: None,
             },
             root: "page".into(),
             nodes: nodes.clone(),

@@ -1,0 +1,437 @@
+//! S9b / A13 (docs/A13-DEFAULT-COLOURS.md, Option A): AA default button / link colours for projects created with
+//! `meta.defaultColors = "a13"` only. Saved projects (no flag) keep the original defaults byte for byte.
+use super::*;
+use crate::defaults::{A13_BUTTON_ACTIVE_BG, A13_BUTTON_BG, A13_BUTTON_HOVER_BG, A13_FOCUS_RING, A13_LINK, A13_LINK_HOVER};
+
+fn doc(a13: bool, button_style: &str, link_style: &str) -> PageDocument {
+    let meta = if a13 { r#"{"title":"t","lang":"th","defaultColors":"a13"}"# } else { r#"{"title":"t","lang":"th"}"# };
+    let json = format!(
+        r##"{{"version":1,"meta":{meta},"root":"r","nodes":{{
+        "r":{{"id":"r","type":"page","props":{{"type":"page","children":["b","l"]}},"style":{{}}}},
+        "b":{{"id":"b","type":"button","props":{{"type":"button","label":"ปุ่ม"}},"style":{button_style}}},
+        "l":{{"id":"l","type":"link","props":{{"type":"link","label":"ลิงก์","href":"#"}},"style":{link_style}}}}}}}"##
+    );
+    parse_document(&serde_json::from_str(&json).unwrap()).unwrap()
+}
+
+fn css(d: &PageDocument) -> String {
+    compile(d, &CompileOptions::default()).unwrap()
+}
+
+/// The `.t-x{…}` rule body of a type.
+fn type_body(css: &str, t: &str) -> String {
+    let start = css.find(&format!(".t-{t}{{")).unwrap_or_else(|| panic!(".t-{t} missing"));
+    let rest = &css[start + t.len() + 4..];
+    rest[..rest.find('}').unwrap()].to_string()
+}
+
+/// WCAG 2.x contrast ratio of two `#rrggbb` colours.
+fn ratio(a: &str, b: &str) -> f64 {
+    let lum = |h: &str| {
+        let c = |i: usize| {
+            let v = u8::from_str_radix(&h[i..i + 2], 16).unwrap() as f64 / 255.0;
+            if v <= 0.03928 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+        };
+        0.2126 * c(1) + 0.7152 * c(3) + 0.0722 * c(5)
+    };
+    let (x, y) = (lum(a), lum(b));
+    (x.max(y) + 0.05) / (x.min(y) + 0.05)
+}
+
+#[test]
+fn a13_project_button_and_link_defaults() {
+    let c = css(&doc(true, "{}", "{}"));
+    let b = type_body(&c, "button");
+    assert!(b.contains(&format!("background-color:{A13_BUTTON_BG}")), "{b}");
+    assert!(b.contains("color:#ffffff"), "{b}");
+    let l = type_body(&c, "link");
+    assert!(l.contains(&format!("color:{A13_LINK}")), "{l}");
+    assert!(l.contains("text-decoration:underline"), "{l}");
+    assert!(c.contains(&format!("@media (hover:hover){{:where(.t-button):hover{{background-color:{A13_BUTTON_HOVER_BG}}}}}")));
+    assert!(c.contains(&format!(":where(.t-button):active{{background-color:{A13_BUTTON_ACTIVE_BG}}}")));
+    assert!(c.contains(&format!(":where(.t-button):focus-visible{{outline:2px solid {A13_FOCUS_RING};outline-offset:2px}}")));
+    assert!(c.contains(&format!("@media (hover:hover){{:where(.t-link):hover{{color:{A13_LINK_HOVER}}}}}")));
+    assert!(c.contains(&format!(":where(.t-link):focus-visible{{outline:2px solid {A13_FOCUS_RING};outline-offset:2px}}")));
+    assert!(!c.contains("#0ea5e9") && !c.contains("#0284c7"), "old defaults in an A13 project");
+}
+
+#[test]
+fn saved_project_without_the_flag_keeps_the_original_defaults() {
+    let c = css(&doc(false, "{}", "{}"));
+    assert!(type_body(&c, "button").contains("background-color:#0ea5e9"));
+    assert!(type_body(&c, "link").contains("color:#0284c7"));
+    // Links were already underlined (kind-looks `link.extras`); A13 keeps that for every project (WCAG 1.4.1).
+    assert!(type_body(&c, "link").contains("text-decoration:underline"));
+    for a13 in ["#0369a1", "#075985", "#0c4a6e", ":where(.t-button)", ":where(.t-link)"] {
+        assert!(!c.contains(a13), "{a13} in a project without defaultColors");
+    }
+}
+
+#[test]
+fn stored_colours_win_in_both_kinds_of_project() {
+    // A colour a user stored is emitted as the node's own rule, after the type rules, in an A13 project too —
+    // even the old default value (it differs from the A13 base, so it is not dropped as "default").
+    for a13 in [false, true] {
+        let c = css(&doc(a13, r##"{"backgroundColor":"#0ea5e9"}"##, r##"{"color":"#0284c7"}"##));
+        let type_at = c.find(".t-button{").unwrap();
+        if a13 {
+            let own = c.find("{background-color:#0ea5e9}").expect("own button colour rule");
+            assert!(own > type_at, "node rule must follow the type rule");
+            assert!(c.contains("{color:#0284c7}"), "own link colour rule");
+        }
+        let c2 = css(&doc(a13, r##"{"backgroundColor":"#dc2626"}"##, "{}"));
+        let own = c2.find("{background-color:#dc2626}").expect("own colour");
+        assert!(own > c2.find(".t-button{").unwrap());
+    }
+}
+
+#[test]
+fn a13_meta_round_trips_and_is_absent_otherwise() {
+    let a = serde_json::to_string(&doc(true, "{}", "{}")).unwrap();
+    assert!(a.contains("\"defaultColors\":\"a13\""), "{a}");
+    let o = serde_json::to_string(&doc(false, "{}", "{}")).unwrap();
+    assert!(!o.contains("defaultColors"), "{o}");
+    // An unknown value is not A13 and is not written back.
+    let mut d = doc(false, "{}", "{}");
+    d.meta.default_colors = Some("other".into());
+    assert!(!d.meta.a13_colors());
+    assert!(!serde_json::to_string(&d).unwrap().contains("defaultColors"));
+}
+
+#[test]
+fn a13_contrast_ratios_meet_aa() {
+    // Spec table (WCAG 2.x relative luminance).
+    let cases = [
+        (A13_BUTTON_BG, "#ffffff", 5.93),
+        (A13_BUTTON_HOVER_BG, "#ffffff", 7.56),
+        (A13_BUTTON_ACTIVE_BG, "#ffffff", 9.46),
+        (A13_LINK, "#ffffff", 5.93),
+        (A13_LINK, "#f8fafc", 5.67),
+        (A13_LINK, "#e2e8f0", 4.81),
+        (A13_LINK_HOVER, "#ffffff", 7.56),
+        (A13_FOCUS_RING, "#ffffff", 5.93),
+    ];
+    for (fg, bg, want) in cases {
+        let r = ratio(fg, bg);
+        assert!((r - want).abs() < 0.01, "{fg} on {bg}: {r:.2} (spec {want})");
+        assert!(r >= 4.5, "{fg} on {bg}: {r:.2}");
+    }
+    // The old pairs fail AA (why A13 exists).
+    assert!(ratio("#0ea5e9", "#ffffff") < 4.5);
+    assert!(ratio("#0284c7", "#ffffff") < 4.5);
+    // S9b.2: the dark values on a dark page (#0f172a): button text on its fill at rest / hover / press, the link
+    // and its hover on the page, and the ring (non-text, 3:1) on the page.
+    use crate::compiler::{A13_DARK_ACTIVE, A13_DARK_BG, A13_DARK_FG, A13_DARK_HOVER};
+    for (fg, bg, want, min) in [
+        (A13_DARK_FG, A13_DARK_BG, 8.33, 4.5),
+        (A13_DARK_FG, A13_DARK_HOVER, 10.71, 4.5),
+        (A13_DARK_FG, A13_DARK_ACTIVE, 13.45, 4.5),
+        (A13_DARK_BG, "#0f172a", 8.33, 4.5),
+        (A13_DARK_HOVER, "#0f172a", 10.71, 4.5),
+        (A13_DARK_BG, "#0f172a", 8.33, 3.0),
+    ] {
+        let r = ratio(fg, bg);
+        assert!((r - want).abs() < 0.01 && r >= min, "{fg} on {bg}: {r:.2} (want {want})");
+    }
+    // Ruling (b): a press differs from hover; Designer M2: why the dark values never go on a white page, and the
+    // light ones never on a dark page.
+    assert_ne!(A13_DARK_ACTIVE, A13_DARK_HOVER);
+    assert_eq!(A13_DARK_ACTIVE, "#bae6fd");
+    assert!(ratio(A13_DARK_BG, "#ffffff") < 3.0, "2.14:1");
+    assert!(ratio(A13_LINK, "#0f172a") < 4.5, "3.01:1");
+}
+
+/* ---------------- S9b.1: A13 in the Vite export (Designer M1) ---------------- */
+
+const A13_DOC: &str = include_str!("fixtures/s9b/a13.json");
+const LEGACY_DOC: &str = include_str!("fixtures/s9b/legacy.json");
+/// S9b.2: darkMode auto, three pages: `day` (white, the default), `night` (`#0f172a`), `clear` (transparent).
+const A13_DARK_DOC: &str = include_str!("fixtures/s9b/a13-dark.json");
+const FIX_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/src/fixtures/s9b");
+
+fn fixture(src: &str) -> PageDocument {
+    parse_document(&serde_json::from_str(src).unwrap()).unwrap()
+}
+
+fn export_zip(d: &PageDocument) -> Vec<u8> {
+    crate::export::build_zip(d, &CompileOptions::default(), &[]).unwrap()
+}
+
+fn zip_entry(zip: &[u8], name: &str) -> String {
+    use std::io::Read;
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(zip)).unwrap();
+    let mut s = String::new();
+    z.by_name(name).unwrap().read_to_string(&mut s).unwrap();
+    s
+}
+
+/// sha256 of every zip entry (in zip order) and of the whole zip. The legacy file was written by the a291af5 code
+/// (same function, run on an untouched `git archive a291af5` copy), so equality = byte-identical to before S9b.
+pub(crate) fn zip_manifest(zip: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    use std::io::Read;
+    let hex = |b: &[u8]| Sha256::digest(b).iter().map(|x| format!("{x:02x}")).collect::<String>();
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(zip)).unwrap();
+    let mut out = String::new();
+    for i in 0..z.len() {
+        let mut f = z.by_index(i).unwrap();
+        let mut b = Vec::new();
+        f.read_to_end(&mut b).unwrap();
+        out.push_str(&format!("{}  {}\n", hex(&b), f.name()));
+    }
+    out.push_str(&format!("{}  <zip>\n", hex(zip)));
+    out
+}
+
+/// Goldens for the served-export Chromium test (`src/lib/s9b1-export-browser.test.ts`): the zip's generated files,
+/// read back from the zip itself. Re-bless with `S9B_BLESS=1` (the zip files for a13 only: the legacy ones came from the a291af5 zip and are never
+/// re-blessed; the compile() `static.*` files for both).
+#[test]
+fn s9b1_export_zip_goldens() {
+    let bless = |name: &str| std::env::var("S9B_BLESS").is_ok() && name != "legacy";
+    for (name, src) in [("a13", A13_DOC), ("legacy", LEGACY_DOC), ("a13-dark", A13_DARK_DOC)] {
+        let zip = export_zip(&fixture(src));
+        // darkMode auto patches index.html (theme toggle): kept so the golden build matches the zip
+        let entries: &[&str] = if name == "a13-dark" {
+            &["src/data/site.json", "src/styles/site.css", "src/styles/kinds.css", "index.html"]
+        } else {
+            &["src/data/site.json", "src/styles/site.css", "src/styles/kinds.css"]
+        };
+        for &entry in entries {
+            let got = zip_entry(&zip, entry);
+            let leaf = entry.rsplit('/').next().unwrap();
+            let path = format!("{FIX_DIR}/{name}.{leaf}");
+            if bless(name) {
+                std::fs::write(&path, &got).unwrap();
+            } else {
+                assert_eq!(std::fs::read_to_string(&path).unwrap(), got, "{name} {entry} drifted");
+            }
+        }
+        // compile() (canvas / in-app static render) for the same doc: the Chromium test checks the Vite export
+        // against it, and shows the legacy compile() colours (#0ea5e9 / #0284c7)
+        let opts = CompileOptions { preview: false, asset_base_url: Some("assets".into()), ..CompileOptions::default() };
+        let d = fixture(src);
+        let mut statics = Vec::new();
+        if name == "a13-dark" {
+            for i in 0..d.pages.len() {
+                let (pd, o) = page_doc(&d, i, &opts);
+                let (html, css) = compile_export(&pd, &o).unwrap();
+                statics.push((format!("{}.static.html", d.pages[i].id), html));
+                statics.push((format!("{}.static.css", d.pages[i].id), css));
+            }
+        } else {
+            let (html, css) = compile_export(&d, &opts).unwrap();
+            statics.push(("static.html".to_string(), html));
+            statics.push(("static.css".to_string(), css));
+        }
+        for (leaf, got) in statics {
+            let path = format!("{FIX_DIR}/{name}.{leaf}");
+            if std::env::var("S9B_BLESS").is_ok() {
+                std::fs::write(&path, &got).unwrap();
+            } else {
+                assert_eq!(std::fs::read_to_string(&path).unwrap(), got, "{name} {leaf} drifted");
+            }
+        }
+    }
+}
+
+/// Evidence / mutant runs only (`S9B1_ZIP_OUT=<dir>`): write the real zips (and the compile() renders) for the
+/// served-export Chromium test (`S9B1_ZIP_DIR`). Asserts nothing, so a mutated generator still writes what it produces.
+#[test]
+fn s9b1_write_zips_for_chromium() {
+    if let Ok(dir) = std::env::var("S9B1_ZIP_OUT") {
+        let opts = CompileOptions { preview: false, asset_base_url: Some("assets".into()), ..CompileOptions::default() };
+        for (name, src) in [("a13", A13_DOC), ("legacy", LEGACY_DOC), ("a13-dark", A13_DARK_DOC)] {
+            let d = fixture(src);
+            std::fs::write(format!("{dir}/{name}.zip"), export_zip(&d)).unwrap();
+            // the compile() renders too, so a mutated compile() is judged in Chromium as well
+            let pages: Vec<(String, PageDocument, CompileOptions)> = if name == "a13-dark" {
+                (0..d.pages.len()).map(|i| { let (pd, o) = page_doc(&d, i, &opts); (format!("{name}.{}", d.pages[i].id), pd, o) }).collect()
+            } else {
+                vec![(name.to_string(), d.clone(), opts.clone())]
+            };
+            for (key, pd, o) in pages {
+                let (html, css) = compile_export(&pd, &o).unwrap();
+                std::fs::write(format!("{dir}/{key}.static.html"), html).unwrap();
+                std::fs::write(format!("{dir}/{key}.static.css"), css).unwrap();
+            }
+        }
+    }
+}
+
+#[test]
+fn s9b1_legacy_export_is_byte_identical_to_a291af5() {
+    let zip = export_zip(&fixture(LEGACY_DOC));
+    let want = std::fs::read_to_string(format!("{FIX_DIR}/legacy.a291af5.manifest")).unwrap();
+    assert_eq!(zip_manifest(&zip), want);
+    assert_eq!(zip_entry(&zip, "src/styles/kinds.css"), "\n");
+}
+
+#[test]
+fn s9b1_a13_export_carries_the_defaults() {
+    let d = fixture(A13_DOC);
+    let zip = export_zip(&d);
+    let kinds = zip_entry(&zip, "src/styles/kinds.css");
+    for rule in [
+        ".t-button{background-color:#0369a1;color:#ffffff}",
+        "@media (hover:hover){.t-button:hover{background-color:#075985}.t-button:hover:not(:disabled){opacity:1}}",
+        ".t-button:active{background-color:#0c4a6e}",
+        ".t-button:focus-visible{outline:2px solid #0369a1;outline-offset:2px}",
+        ".t-link{color:#0369a1;text-decoration:underline}",
+        "@media (hover:hover){.t-link:hover{color:#075985}}",
+        ".t-link:focus-visible{outline:2px solid #0369a1;outline-offset:2px}",
+    ] {
+        assert!(kinds.contains(rule), "kinds.css lacks {rule}: {kinds}");
+    }
+    assert!(!kinds.contains("#38bdf8"), "a white page never gets the dark values");
+    // Every other entry is the template file itself (the template is unchanged by S9b.1).
+    let legacy = export_zip(&fixture(LEGACY_DOC));
+    let lines = |z: &[u8]| {
+        zip_manifest(z)
+            .lines()
+            .filter(|l| !["src/data/site.json", "src/styles/site.css", "src/styles/kinds.css", "<zip>"].iter().any(|e| l.ends_with(e)))
+            .map(|l| l.split("  ").nth(1).unwrap().to_string() + "|" + l.split("  ").next().unwrap())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(lines(&zip), lines(&legacy));
+    // Tier 1 / Tier 2 Preview use the same generator.
+    let bundle = crate::export::build_preview_bundle(&d, &CompileOptions::default(), Default::default()).unwrap();
+    assert_eq!(bundle.kinds_css, kinds);
+}
+
+/// One page of a multi-page doc as compile() sees it (the app compiles the open page).
+fn page_doc(d: &PageDocument, i: usize, opts: &CompileOptions) -> (PageDocument, CompileOptions) {
+    let p = &d.pages[i];
+    let pd = PageDocument { version: d.version, meta: d.meta.clone(), root: p.root.clone(), nodes: p.nodes.clone(), pages: vec![p.clone()] };
+    (pd, CompileOptions { page_id: Some(p.id.clone()), ..opts.clone() })
+}
+
+/* ---------------- S9b.2: the dark A13 values follow the page, not the OS (Designer M2) ---------------- */
+
+#[test]
+fn s9b2_page_surface() {
+    use crate::compiler::{page_surface, PageSurface};
+    let node = |bg: Option<&str>| {
+        let mut v: serde_json::Value = serde_json::from_str(A13_DOC).unwrap();
+        if let Some(bg) = bg {
+            v["nodes"]["root"]["style"]["backgroundColor"] = serde_json::json!(bg);
+        }
+        let d = parse_document(&v).unwrap();
+        d.nodes[&d.root].clone()
+    };
+    for (bg, want) in [
+        (None, PageSurface::Light), // the default white .t-page
+        (Some("#ffffff"), PageSurface::Light),
+        (Some("#f8fafc"), PageSurface::Light),
+        (Some("#e2e8f0"), PageSurface::Light),
+        (Some("#0f172a"), PageSurface::Dark),
+        (Some("#1e293b"), PageSurface::Dark),
+        (Some("rgb(15, 23, 42)"), PageSurface::Dark),
+        (Some("#000"), PageSurface::Dark),
+        (Some("transparent"), PageSurface::SeeThrough),
+        (Some("#0f172a00"), PageSurface::SeeThrough),
+        (Some("rgba(0,0,0,0)"), PageSurface::SeeThrough),
+        (Some("var(--background)"), PageSurface::SeeThrough),
+        (Some("not-a-colour"), PageSurface::Light),
+    ] {
+        assert_eq!(page_surface(&node(bg)), want, "{bg:?}");
+    }
+}
+
+#[test]
+fn s9b2_export_dark_rules_are_scoped_to_dark_pages() {
+    let d = fixture(A13_DARK_DOC);
+    let kinds = crate::export::build_kinds_css(&d, &CompileOptions::default()).unwrap();
+    // night (#0f172a): always dark, no OS condition
+    for rule in [
+        r#":where([data-wb-page="night"]) .t-button{background-color:#38bdf8;color:#0f172a}"#,
+        r#":where([data-wb-page="night"]) .t-link{color:#38bdf8}"#,
+        r#"@media (hover:hover){:where([data-wb-page="night"]) .t-button:hover{background-color:#7dd3fc}:where([data-wb-page="night"]) .t-link:hover{color:#7dd3fc}}"#,
+        r#":where([data-wb-page="night"]) .t-button:active{background-color:#bae6fd}"#,
+        r#":where([data-wb-page="night"]) .t-button:focus-visible{outline-color:#38bdf8}"#,
+        r#":where([data-wb-page="night"]) .t-link:focus-visible{outline-color:#38bdf8}"#,
+    ] {
+        assert!(kinds.contains(rule), "lacks {rule}: {kinds}");
+    }
+    // clear (transparent): only where the body is dark
+    assert!(kinds.contains(r#"@media (prefers-color-scheme: dark){:where(:root:not(.light) [data-wb-page="clear"]) .t-button{background-color:#38bdf8;color:#0f172a}"#));
+    assert!(kinds.contains(r#":where(html.dark [data-wb-page="clear"]) .t-link{color:#38bdf8}"#));
+    // day (white): nothing; and no dark rule anywhere that is not scoped to a page
+    assert!(!kinds.contains(r#"[data-wb-page="day"]"#), "{kinds}");
+    let dark_rules: Vec<&str> = kinds.split('}').filter(|r| r.contains("#38bdf8") || r.contains("#7dd3fc") || r.contains("#bae6fd")).collect();
+    assert!(!dark_rules.is_empty());
+    for r in dark_rules {
+        assert!(r.contains("[data-wb-page=\"night\"]") || r.contains("[data-wb-page=\"clear\"]"), "unscoped dark rule: {r}");
+    }
+    // hover is emitted before active (equal specificity: a press must show the active colour)
+    let night_hover = kinds.find(r#":where([data-wb-page="night"]) .t-button:hover"#).unwrap();
+    let night_active = kinds.find(r#":where([data-wb-page="night"]) .t-button:active"#).unwrap();
+    assert!(night_hover < night_active);
+    // the white single-page project with darkMode auto: no dark values at all (Designer M2's case)
+    let mut white = fixture(A13_DOC);
+    white.meta.dark_mode = Some("auto".into());
+    let k = crate::export::build_kinds_css(&white, &CompileOptions::default()).unwrap();
+    assert!(!k.contains("#38bdf8") && !k.contains("prefers-color-scheme"), "{k}");
+    // without darkMode auto: the dark page is still dark, the see-through page shows the white body (light)
+    let mut off = fixture(A13_DARK_DOC);
+    off.meta.dark_mode = None;
+    let k = crate::export::build_kinds_css(&off, &CompileOptions::default()).unwrap();
+    assert!(k.contains(r#":where([data-wb-page="night"]) .t-button{background-color:#38bdf8"#));
+    assert!(!k.contains("clear") && !k.contains("prefers-color-scheme"), "{k}");
+    // Preview: Tier 1 (bundle) and Tier 2 (the workspace tree, also the Vite design canvas) carry the same kinds.css
+    let bundle = crate::export::build_preview_bundle(&d, &CompileOptions::default(), Default::default()).unwrap();
+    assert_eq!(bundle.kinds_css, kinds);
+    let tree = std::env::temp_dir().join(format!("s9b2-tier2-{}", std::process::id()));
+    crate::export::write_export_tree(&tree, &d, &CompileOptions::default(), &[]).unwrap();
+    let written = std::fs::read_to_string(tree.join("src/styles/kinds.css"));
+    std::fs::remove_dir_all(&tree).unwrap();
+    assert_eq!(written.unwrap(), kinds);
+    // Only the kinds a page uses.
+    let mut v: serde_json::Value = serde_json::from_str(A13_DOC).unwrap();
+    let nodes = v["nodes"].as_object_mut().unwrap();
+    nodes.remove("b1");
+    nodes.remove("b2");
+    v["nodes"]["root"]["props"]["children"] = serde_json::json!(["l1", "l2"]);
+    v["nodes"]["root"]["style"]["backgroundColor"] = serde_json::json!("#0f172a");
+    let only_link = parse_document(&v).unwrap();
+    let k = crate::export::build_kinds_css(&only_link, &CompileOptions::default()).unwrap();
+    assert!(k.contains(".t-link{") && k.contains(".t-link{color:#38bdf8}") && !k.contains(".t-button"), "{k}");
+}
+
+#[test]
+fn s9b2_compile_dark_rules_follow_the_page() {
+    let d = fixture(A13_DARK_DOC);
+    let opts = CompileOptions::default();
+    let css_of = |i: usize| {
+        let (pd, o) = page_doc(&d, i, &opts);
+        let html = compile(&pd, &o).unwrap();
+        assert!(html.contains(&format!(r#"data-wb-page="{}""#, d.pages[i].id)), "page root carries its scope");
+        html
+    };
+    let day = css_of(0);
+    let night = css_of(1);
+    let clear = css_of(2);
+    assert!(!day.contains("#38bdf8"), "white page: light values only");
+    assert!(!clear.contains("#38bdf8"), "compile() has no dark body: a see-through page is light");
+    for rule in [
+        r#":where([data-wb-page="night"]) .t-button{background-color:#38bdf8;color:#0f172a}"#,
+        r#":where([data-wb-page="night"]) .t-link{color:#38bdf8}"#,
+        r#"@media (hover:hover){:where([data-wb-page="night"] .t-button):hover{background-color:#7dd3fc}:where([data-wb-page="night"] .t-link):hover{color:#7dd3fc}}"#,
+        r#":where([data-wb-page="night"] .t-button):active{background-color:#bae6fd}"#,
+        r#":where([data-wb-page="night"] .t-link):focus-visible{outline-color:#38bdf8}"#,
+    ] {
+        assert!(night.contains(rule), "lacks {rule}");
+    }
+    assert!(!night.contains("prefers-color-scheme"), "compile(): never the OS setting");
+    // the in-app Preview (compile() with preview on) renders the same dark rules
+    let (pd, o) = page_doc(&d, 1, &CompileOptions { preview: true, ..opts.clone() });
+    assert!(compile(&pd, &o).unwrap().contains(r#":where([data-wb-page="night"]) .t-link{color:#38bdf8}"#));
+    // own colours still win: the dark block sits before the node rules (same one-class specificity, earlier)
+    let own_bg = night.find("{background-color:#dc2626").expect("own button rule");
+    assert!(night.find(r#":where([data-wb-page="night"]) .t-button{"#).unwrap() < own_bg);
+    // legacy: a dark page in a project without the flag is untouched (no dark A13 values)
+    let mut v: serde_json::Value = serde_json::from_str(LEGACY_DOC).unwrap();
+    v["nodes"]["root"]["style"]["backgroundColor"] = serde_json::json!("#0f172a");
+    let legacy_dark = compile(&parse_document(&v).unwrap(), &opts).unwrap();
+    assert!(!legacy_dark.contains("#38bdf8"));
+}

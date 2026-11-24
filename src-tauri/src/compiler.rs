@@ -18,7 +18,7 @@
 //!   Export → `index.html` linking `styles.css`, real links (see `compile_export`).
 
 use crate::defaults::{
-    a2_layout_defaults, a3_layout_defaults, a5_layout_defaults, default_styles, heading_font_size, resolved_style, Align, AssetRef, BoxSpacing,
+    a2_layout_defaults, a3_layout_defaults, a5_layout_defaults, default_styles_for, heading_font_size, resolved_style, resolved_style_for, Align, AssetRef, BoxSpacing,
     ButtonAction, ContainerPropDefaults, CssSize, Direction, FontWeight, Justify, LineOrientation, Node, ScrollOrientation,
     EdgeAlign, AspectRatioValue, MotionEntrance, NodeProps, NodeStates, NodeType, ObjectFit, PageDocument, SheetSide, StateStyle, StyleProps, BoxShadowLayer,
     BackdropFilterValue, BorderRadiusCorners, BorderSide, BorderSides, FilterValue,
@@ -158,7 +158,15 @@ fn build(doc: &PageDocument, opts: &CompileOptions) -> Result<(String, String), 
     let mut css = String::from(PREFLIGHT);
     for t in ALL_TYPES {
         if c.used_types.contains(&(t as u8)) {
-            css.push_str(&type_rule(t));
+            css.push_str(&type_rule(t, doc.meta.a13_colors()));
+        }
+    }
+    // S9b.2: an A13 page whose own surface is dark gets the dark A13 values (compile() has no dark tokens, so a
+    // see-through page shows the white body: light values).
+    if doc.meta.a13_colors() {
+        let (b, l) = (c.used_types.contains(&(NodeType::Button as u8)), c.used_types.contains(&(NodeType::Link as u8)));
+        if (b || l) && page_surface(root) == PageSurface::Dark {
+            css.push_str(&a13_dark_css(b, l, &[("", "", page_attr_selector(&page_scope_id(doc, opts)))], true));
         }
     }
     for lvl in &c.used_levels {
@@ -271,7 +279,8 @@ pub fn markup_kinds_css(used: &BTreeSet<u8>) -> String {
     let mut out = String::new();
     for t in ALL_TYPES {
         if MARKUP_KINDS.contains(&t) && used.contains(&(t as u8)) {
-            out.push_str(&type_rule(t));
+            // Markup kinds (switch / checkbox / spinner) have no A13 colours.
+            out.push_str(&type_rule(t, false));
         }
     }
     out
@@ -777,11 +786,199 @@ pub(crate) fn summary_label<'a>(label: &'a str, node: &'a Node) -> &'a str {
     }
 }
 
-fn type_rule(t: NodeType) -> String {
-    let mut d = decls(&default_styles(t));
+fn type_rule(t: NodeType, a13: bool) -> String {
+    let mut d = decls(&default_styles_for(t, a13));
     merge(&mut d, type_extras(t));
     let mut out = rule(&format!(".t-{}", type_name(t)), &d);
     out.push_str(type_css(t));
+    if a13 {
+        out.push_str(a13_state_css(t));
+    }
+    out
+}
+
+/// S9b / A13: hover / active / focus ring of the AA defaults, for projects created with them only. `:where()` keeps
+/// each rule at one class of specificity, so a node's own colour (`.nN`, emitted later) and its B7 `states` win.
+pub(crate) fn a13_state_css(t: NodeType) -> &'static str {
+    match t {
+        NodeType::Button => concat!(
+            "@media (hover:hover){:where(.t-button):hover{background-color:#075985}}",
+            ":where(.t-button):active{background-color:#0c4a6e}",
+            ":where(.t-button):focus-visible{outline:2px solid #0369a1;outline-offset:2px}"
+        ),
+        NodeType::Link => concat!(
+            "@media (hover:hover){:where(.t-link):hover{color:#075985}}",
+            ":where(.t-link):focus-visible{outline:2px solid #0369a1;outline-offset:2px}"
+        ),
+        _ => "",
+    }
+}
+
+/// S9b.1 / A13 in the Vite export (zip, Tier 1 / Tier 2 Preview): the template draws button / link with its own
+/// shadcn look (not the static type rule), so an A13 project ships the AA defaults as `.t-button` / `.t-link` rules
+/// in `kinds.css`. `kinds.css` is unlayered and imported before `site.css`, so these beat the template's Tailwind
+/// utilities (layered) and its `a{color:inherit}` (lower specificity), while a node's own colours still win: inline
+/// style always, and the hooked `site.css` rules (`[data-wb-page] [data-wb-id]`, higher specificity, later).
+/// S9b.2 ruling (a): the hovered A13 button is opaque (`opacity:1` over the template's layered `hover:opacity-90`;
+/// a disabled button keeps its `disabled:opacity-50`). The dark values are scoped per page: `a13_dark_css`.
+pub(crate) fn a13_export_css(button: bool, link: bool) -> String {
+    let mut out = String::new();
+    if button {
+        out.push_str(concat!(
+            ".t-button{background-color:#0369a1;color:#ffffff}",
+            "@media (hover:hover){.t-button:hover{background-color:#075985}.t-button:hover:not(:disabled){opacity:1}}",
+            ".t-button:active{background-color:#0c4a6e}",
+            ".t-button:focus-visible{outline:2px solid #0369a1;outline-offset:2px}"
+        ));
+    }
+    if link {
+        out.push_str(concat!(
+            ".t-link{color:#0369a1;text-decoration:underline}",
+            "@media (hover:hover){.t-link:hover{color:#075985}}",
+            ".t-link:focus-visible{outline:2px solid #0369a1;outline-offset:2px}"
+        ));
+    }
+    out
+}
+
+/// S9b.2: the A13 dark values (spec; dark active `#bae6fd` and the dark ring `#38bdf8` are Designer rulings).
+pub(crate) const A13_DARK_BG: &str = "#38bdf8";
+pub(crate) const A13_DARK_FG: &str = "#0f172a";
+pub(crate) const A13_DARK_HOVER: &str = "#7dd3fc";
+pub(crate) const A13_DARK_ACTIVE: &str = "#bae6fd";
+
+/// S9b.2: what a page's own surface is, from its root's resolved `background-color`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PageSurface {
+    /// An opaque colour on which the light A13 values read better (white `.t-page`, the default).
+    Light,
+    /// An opaque colour on which the dark A13 values read better (e.g. `#0f172a`).
+    Dark,
+    /// No colour of its own (`transparent`, alpha 0, a `var(…)` token): the body's `--background` shows through, which
+    /// is dark only in a `darkMode: "auto"` export under a dark OS / `html.dark`.
+    SeeThrough,
+}
+
+/// `Some(None)` = transparent; `Some(Some(rgb))` = a colour; `None` = not understood (treated as light).
+fn css_colour(v: &str) -> Option<Option<[f64; 3]>> {
+    let v = v.trim().to_ascii_lowercase();
+    if v.is_empty() || v == "transparent" || v == "none" || v.starts_with("var(") {
+        return Some(None);
+    }
+    match v.as_str() {
+        "white" => return Some(Some([255.0, 255.0, 255.0])),
+        "black" => return Some(Some([0.0, 0.0, 0.0])),
+        _ => {}
+    }
+    if let Some(h) = v.strip_prefix('#') {
+        let digits: Vec<f64> = h.chars().map(|c| c.to_digit(16).map(f64::from)).collect::<Option<_>>()?;
+        let (rgb, a) = match digits.len() {
+            3 | 4 => {
+                let d = |i: usize| digits[i] * 17.0;
+                ([d(0), d(1), d(2)], if digits.len() == 4 { d(3) } else { 255.0 })
+            }
+            6 | 8 => {
+                let d = |i: usize| digits[i] * 16.0 + digits[i + 1];
+                ([d(0), d(2), d(4)], if digits.len() == 8 { d(6) } else { 255.0 })
+            }
+            _ => return None,
+        };
+        return Some(if a == 0.0 { None } else { Some(rgb) });
+    }
+    let inner = v.strip_prefix("rgba(").or_else(|| v.strip_prefix("rgb("))?.strip_suffix(')')?;
+    let parts: Vec<f64> = inner
+        .split(|c: char| c == ',' || c == '/' || c.is_whitespace())
+        .filter(|x| !x.is_empty())
+        .map(|x| x.parse::<f64>().ok())
+        .collect::<Option<_>>()?;
+    match parts.len() {
+        3 => Some(Some([parts[0], parts[1], parts[2]])),
+        4 => Some(if parts[3] == 0.0 { None } else { Some([parts[0], parts[1], parts[2]]) }),
+        _ => None,
+    }
+}
+
+fn rel_luminance(rgb: [f64; 3]) -> f64 {
+    let ch = |c: f64| {
+        let c = c / 255.0;
+        if c <= 0.03928 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
+    };
+    0.2126 * ch(rgb[0]) + 0.7152 * ch(rgb[1]) + 0.0722 * ch(rgb[2])
+}
+
+fn contrast(a: [f64; 3], b: [f64; 3]) -> f64 {
+    let (x, y) = (rel_luminance(a), rel_luminance(b));
+    (x.max(y) + 0.05) / (x.min(y) + 0.05)
+}
+
+/// S9b.2: the page is dark when the dark A13 link (`#38bdf8`) reads better on its own background than the light one
+/// (`#0369a1`): white → light (5.93 vs 2.14), `#0f172a` → dark (3.01 vs 8.33). The OS setting plays no part here.
+pub(crate) fn page_surface(page_root: &Node) -> PageSurface {
+    let bg = resolved_style_for(page_root, true).background_color.unwrap_or_default();
+    match css_colour(&bg) {
+        Some(None) => PageSurface::SeeThrough,
+        Some(Some(rgb)) => {
+            if contrast([56.0, 189.0, 248.0], rgb) > contrast([3.0, 105.0, 161.0], rgb) {
+                PageSurface::Dark
+            } else {
+                PageSurface::Light
+            }
+        }
+        None => PageSurface::Light,
+    }
+}
+
+/// S9b.2: the `[data-wb-page="…"]` selector of one page (same escaping as the hook rules).
+pub(crate) fn page_attr_selector(page_id: &str) -> String {
+    attr_selector(PAGE_ATTR, page_id)
+}
+
+/// S9b.2: the dark A13 values, for the pages whose own surface is dark only. Each scope is `(open, close, scope)`:
+/// `scope` selects the dark page (`[data-wb-page="P"]`, or `html.dark [data-wb-page="P"]` for a see-through page),
+/// `open` / `close` an optional wrapping at-rule (`@media (prefers-color-scheme: dark)`, see-through pages only).
+/// `compile`: compile()'s rules keep one class of specificity (`:where()` around the state selector) like
+/// `a13_state_css`, so a node's own `.nN` colour, emitted later, wins; the export's (two classes on a state) match
+/// its light `.t-button:hover` rules and come later. Hover precedes active, so a press shows the active colour.
+pub(crate) fn a13_dark_css(button: bool, link: bool, scopes: &[(&str, &str, String)], compile: bool) -> String {
+    let sel = |scope: &str, kind: &str, pseudo: &str| {
+        if pseudo.is_empty() {
+            format!(":where({scope}) .t-{kind}")
+        } else if compile {
+            format!(":where({scope} .t-{kind}){pseudo}")
+        } else {
+            format!(":where({scope}) .t-{kind}{pseudo}")
+        }
+    };
+    let mut out = String::new();
+    for (open, close, scope) in scopes {
+        out.push_str(open);
+        if button {
+            out.push_str(&format!("{}{{background-color:{A13_DARK_BG};color:{A13_DARK_FG}}}", sel(scope, "button", "")));
+        }
+        if link {
+            out.push_str(&format!("{}{{color:{A13_DARK_BG}}}", sel(scope, "link", "")));
+        }
+        out.push_str(close);
+        out.push_str("@media (hover:hover){");
+        out.push_str(open);
+        if button {
+            out.push_str(&format!("{}{{background-color:{A13_DARK_HOVER}}}", sel(scope, "button", ":hover")));
+        }
+        if link {
+            out.push_str(&format!("{}{{color:{A13_DARK_HOVER}}}", sel(scope, "link", ":hover")));
+        }
+        out.push_str(close);
+        out.push('}');
+        out.push_str(open);
+        if button {
+            out.push_str(&format!("{}{{background-color:{A13_DARK_ACTIVE}}}", sel(scope, "button", ":active")));
+            out.push_str(&format!("{}{{outline-color:{A13_DARK_BG}}}", sel(scope, "button", ":focus-visible")));
+        }
+        if link {
+            out.push_str(&format!("{}{{outline-color:{A13_DARK_BG}}}", sel(scope, "link", ":focus-visible")));
+        }
+        out.push_str(close);
+    }
     out
 }
 
@@ -2121,11 +2318,12 @@ impl<'a> Compiler<'a> {
     
 /// Per-node rule for declarations not covered by type/level defaults.
     fn node_class(&mut self, node: &Node, extra: Vec<(&'static str, String)>) -> Option<String> {
-        let mut base_style = default_styles(node.node_type);
+        let a13 = self.doc.meta.a13_colors();
+        let mut base_style = default_styles_for(node.node_type, a13);
         if let NodeProps::Heading { level, .. } = &node.props {
             base_style.font_size = Some(heading_font_size(*level));
         }
-        let eff = resolved_style(node);
+        let eff = resolved_style_for(node, a13);
         // G1: the base a node is diffed against is the type defaults *plus*
         // the type's own extras (what `.t-x` really emits). A key the node set
         // explicitly always wins, even when it equals a plain default but
@@ -4025,3 +4223,7 @@ mod d10_preview_tests;
 #[cfg(test)]
 #[path = "compiler_a1fix_tests.rs"]
 mod a1fix_tests;
+
+#[cfg(test)]
+#[path = "compiler_s9b_tests.rs"]
+mod s9b_tests;

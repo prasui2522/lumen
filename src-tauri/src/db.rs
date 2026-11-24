@@ -42,6 +42,8 @@ fn empty_page_document(title: &str) -> PageDocument {
             lang: Some("th".into()),
             favicon: None,
             dark_mode: None,
+            // S9b / A13: a NEW project gets the AA button / link defaults. Existing projects never get this key.
+            default_colors: Some(crate::defaults::A13_DEFAULT_COLORS.into()),
         },
         root: root_id,
         nodes,
@@ -895,6 +897,65 @@ mod tests {
         match &root.props {
             NodeProps::Page { children } => assert!(children.is_empty()),
             other => panic!("expected Page props, got {other:?}"),
+        }
+    }
+
+    /// S9b / A13 (docs/A13-DEFAULT-COLOURS.md): only a NEW project gets the AA default colours.
+    #[test]
+    fn s9b_new_project_gets_a13_default_colors() {
+        let conn = mem();
+        let created = create_project(&conn, "New".into()).unwrap();
+        assert!(created.document.meta.a13_colors());
+        let raw: String = conn
+            .query_row("SELECT document_json FROM projects WHERE id = ?1", params![created.id], |r| r.get(0))
+            .unwrap();
+        assert!(raw.contains("\"defaultColors\":\"a13\""), "{raw}");
+        // It survives a save and an open (the flag belongs to the project from now on).
+        save_project(&conn, &created.id, None, &created.document).unwrap();
+        assert!(open_project(&conn, &created.id).unwrap().document.meta.a13_colors());
+    }
+
+    /// S9b / A13, no migration: a project saved before A13 (no `defaultColors`) keeps its stored colours and its
+    /// default colours through open → save → open, and compiles to the same CSS before and after.
+    #[test]
+    fn s9b_saved_project_keeps_its_colours_no_migration() {
+        let conn = mem();
+        let old = r##"{"version":1,"meta":{"title":"Old","lang":"th"},"root":"r","nodes":{
+            "r":{"id":"r","type":"page","props":{"type":"page","children":["b1","b2","l1","l2"]},"style":{}},
+            "b1":{"id":"b1","type":"button","props":{"type":"button","label":"ค่าเริ่มต้น"},"style":{}},
+            "b2":{"id":"b2","type":"button","props":{"type":"button","label":"เก็บสีไว้"},"style":{"backgroundColor":"#0ea5e9","color":"#ffffff"}},
+            "l1":{"id":"l1","type":"link","props":{"type":"link","label":"ค่าเริ่มต้น","href":"#"},"style":{}},
+            "l2":{"id":"l2","type":"link","props":{"type":"link","label":"เก็บสีไว้","href":"#"},"style":{"color":"#0284c7"}}}}"##;
+        conn.execute(
+            "INSERT INTO projects (id, name, document_json, created_at, updated_at) VALUES ('old', 'Old', ?1, 't', 't')",
+            params![old],
+        )
+        .unwrap();
+        let opts = crate::compiler::CompileOptions::default();
+        let before: PageDocument = serde_json::from_str(old).unwrap();
+        let css_before = crate::compiler::compile(&before, &opts).unwrap();
+
+        let opened = open_project(&conn, "old").unwrap();
+        assert!(!opened.document.meta.a13_colors(), "opening must not add defaultColors");
+        save_project(&conn, "old", None, &opened.document).unwrap();
+        let raw: String = conn
+            .query_row("SELECT document_json FROM projects WHERE id = 'old'", [], |r| r.get(0))
+            .unwrap();
+        assert!(!raw.contains("defaultColors"), "{raw}");
+        let again = open_project(&conn, "old").unwrap().document;
+        let b2 = &again.nodes["b2"].style;
+        assert_eq!(b2.background_color.as_deref(), Some("#0ea5e9"));
+        assert_eq!(b2.color.as_deref(), Some("#ffffff"));
+        assert_eq!(again.nodes["l2"].style.color.as_deref(), Some("#0284c7"));
+        assert_eq!(again.nodes["b1"].style.background_color, None, "a default colour is never written into a node");
+        assert_eq!(again.nodes["l1"].style.color, None);
+
+        let css_after = crate::compiler::compile(&again, &opts).unwrap();
+        assert_eq!(css_before, css_after, "a saved project compiles to the same bytes after open + save");
+        assert!(css_after.contains("background-color:#0ea5e9"), "old button default stays");
+        assert!(css_after.contains("color:#0284c7"), "old link default stays");
+        for a13 in ["#0369a1", "#075985", "#0c4a6e", ":where(.t-button)", ":where(.t-link)"] {
+            assert!(!css_after.contains(a13), "{a13} leaked into a saved project");
         }
     }
 }
