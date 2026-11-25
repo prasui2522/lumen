@@ -149,6 +149,8 @@ const LEGACY_DOC: &str = include_str!("fixtures/s9b/legacy.json");
 const A13_DARK_DOC: &str = include_str!("fixtures/s9b/a13-dark.json");
 /// S9c: white page; a dark section (`#0f172a`) holding a white card and a dark `#1e293b` box; a page-level link.
 const A13_SECTIONS_DOC: &str = include_str!("fixtures/s9b/a13-sections.json");
+/// S9d: white page; an rgba(15,23,42,0.9) overlay, a #0f172a → #1e293b gradient, and #808080 / #6b7280 / #7a7a7a boxes.
+const A13_SURFACES_DOC: &str = include_str!("fixtures/s9b/a13-surfaces.json");
 const FIX_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/src/fixtures/s9b");
 
 fn fixture(src: &str) -> PageDocument {
@@ -191,7 +193,7 @@ pub(crate) fn zip_manifest(zip: &[u8]) -> String {
 #[test]
 fn s9b1_export_zip_goldens() {
     let bless = |name: &str| std::env::var("S9B_BLESS").is_ok() && name != "legacy";
-    for (name, src) in [("a13", A13_DOC), ("legacy", LEGACY_DOC), ("a13-dark", A13_DARK_DOC), ("a13-sections", A13_SECTIONS_DOC)] {
+    for (name, src) in [("a13", A13_DOC), ("legacy", LEGACY_DOC), ("a13-dark", A13_DARK_DOC), ("a13-sections", A13_SECTIONS_DOC), ("a13-surfaces", A13_SURFACES_DOC)] {
         let zip = export_zip(&fixture(src));
         // darkMode auto patches index.html (theme toggle): kept so the golden build matches the zip
         let entries: &[&str] = if name == "a13-dark" {
@@ -243,7 +245,7 @@ fn s9b1_export_zip_goldens() {
 fn s9b1_write_zips_for_chromium() {
     if let Ok(dir) = std::env::var("S9B1_ZIP_OUT") {
         let opts = CompileOptions { preview: false, asset_base_url: Some("assets".into()), ..CompileOptions::default() };
-        for (name, src) in [("a13", A13_DOC), ("legacy", LEGACY_DOC), ("a13-dark", A13_DARK_DOC), ("a13-sections", A13_SECTIONS_DOC)] {
+        for (name, src) in [("a13", A13_DOC), ("legacy", LEGACY_DOC), ("a13-dark", A13_DARK_DOC), ("a13-sections", A13_SECTIONS_DOC), ("a13-surfaces", A13_SURFACES_DOC)] {
             let d = fixture(src);
             std::fs::write(format!("{dir}/{name}.zip"), export_zip(&d)).unwrap();
             // the compile() renders too, so a mutated compile() is judged in Chromium as well
@@ -453,26 +455,24 @@ fn s9b2_compile_dark_rules_follow_the_page() {
 #[test]
 fn s9c_tones_follow_the_nearest_solid_surface() {
     let d = fixture(A13_SECTIONS_DOC);
-    let tones = crate::compiler::a13_tones(&d.nodes, &d.root, Some(false));
-    let mut got: Vec<_> = tones.iter().map(|(k, v)| (k.as_str(), *v)).collect();
-    got.sort();
     // dark section → dark; white card inside → light; #1e293b box inside the dark section: same tone, no attribute
-    assert_eq!(got, vec![("card", "light"), ("dark", "dark")]);
+    assert_eq!(marks(&d, pm(false), WHITE), vec![m("card", "light", None), m("dark", "dark", None)]);
     // on a dark page the section needs nothing and the card flips to light
-    let on_dark = crate::compiler::a13_tones(&d.nodes, &d.root, Some(true));
-    assert_eq!(on_dark.get("dark"), None);
-    assert_eq!(on_dark.get("card"), Some(&"light"));
+    let with_root = |bg: &str| {
+        let mut v: serde_json::Value = serde_json::from_str(A13_SECTIONS_DOC).unwrap();
+        v["nodes"]["root"]["style"]["backgroundColor"] = serde_json::json!(bg);
+        parse_document(&v).unwrap()
+    };
+    assert_eq!(marks(&with_root("#0f172a"), pm(true), WHITE), vec![m("card", "light", None)]);
     // unknown start (see-through page, darkMode auto): both get one
-    let unknown = crate::compiler::a13_tones(&d.nodes, &d.root, None);
-    assert_eq!((unknown.get("dark"), unknown.get("card")), (Some(&"dark"), Some(&"light")));
-    // not solid → no tone: partial alpha, transparent, a token; leaves (no children) never get one
-    for bg in ["rgba(15,23,42,0.5)", "#0f172a80", "transparent", "var(--background)"] {
+    assert_eq!(marks(&with_root("transparent"), None, None), vec![m("card", "light", None), m("dark", "dark", None)]);
+    // no colour of its own → no tone: transparent, a token; leaves (no children) never get one
+    for bg in ["transparent", "var(--background)"] {
         let mut v: serde_json::Value = serde_json::from_str(A13_SECTIONS_DOC).unwrap();
         v["nodes"]["dark"]["style"]["backgroundColor"] = serde_json::json!(bg);
         let d2 = parse_document(&v).unwrap();
-        let t = crate::compiler::a13_tones(&d2.nodes, &d2.root, Some(false));
-        assert_eq!(t.get("dark"), None, "{bg}");
-        assert_eq!(t.get("card"), None, "{bg}: the card is white on white");
+        let t = marks(&d2, pm(false), WHITE);
+        assert!(t.iter().all(|x| x.0 != "dark" && x.0 != "card"), "{bg}: {t:?}");
     }
 }
 
@@ -532,4 +532,85 @@ fn s9c_export_carries_tones_to_the_template_and_preview() {
     std::fs::remove_dir_all(&tree).unwrap();
     assert_eq!(written.0.unwrap(), kinds);
     assert_eq!(written.1.unwrap(), zip_entry(&zip, "src/data/site.json"));
+}
+
+/// `(node, tone, ink)` sorted, for the tone assertions.
+fn marks(d: &PageDocument, applied: Option<crate::compiler::A13Mark>, under: Option<[f64; 3]>) -> Vec<(String, &'static str, Option<&'static str>)> {
+    let mut v: Vec<_> = crate::compiler::a13_tones(&d.nodes, &d.root, applied, under).into_iter().map(|(k, m)| (k, m.tone, m.ink)).collect();
+    v.sort();
+    v
+}
+const WHITE: Option<[f64; 3]> = Some([255.0; 3]);
+fn pm(dark: bool) -> Option<crate::compiler::A13Mark> {
+    Some(crate::compiler::page_mark(dark))
+}
+fn m(id: &str, tone: &'static str, ink: Option<&'static str>) -> (String, &'static str, Option<&'static str>) {
+    (id.to_string(), tone, ink)
+}
+
+/* ---------------- S9d: translucent / gradient surfaces, mid-grey link + ring ink ---------------- */
+
+#[test]
+fn s9d_marks_composite_gradient_and_mid_grey() {
+    let d = fixture(A13_SURFACES_DOC);
+    assert_eq!(marks(&d, pm(false), WHITE), vec![
+        m("g6b", "dark", Some("white")), // #6b7280: L 0.167 → #ffffff (4.83) beats #0f172a (3.66)
+        m("g7a", "dark", Some("black")), // #7a7a7a: L 0.195, in the band
+        m("g80", "dark", Some("black")), // #808080: L 0.216, in the band
+        m("gr", "dark", None),           // worst stop #1e293b: #38bdf8 7.0:1
+        m("ov", "dark", None),           // rgba(15,23,42,0.9) over white → #272e3f
+    ]);
+    // (a) the composite needs the surface behind it: over unknown (darkMode auto see-through) → no mark
+    let mut v: serde_json::Value = serde_json::from_str(A13_SURFACES_DOC).unwrap();
+    v["nodes"]["root"]["style"]["backgroundColor"] = serde_json::json!("transparent");
+    let clear = marks(&parse_document(&v).unwrap(), None, None);
+    assert!(clear.iter().all(|x| x.0 != "ov") && clear.contains(&m("g80", "dark", Some("black"))), "{clear:?}");
+    // (a) and over a dark surface 0.9 navy stays dark: on a dark page nothing to mark
+    let mut v: serde_json::Value = serde_json::from_str(A13_SURFACES_DOC).unwrap();
+    v["nodes"]["root"]["style"]["backgroundColor"] = serde_json::json!("#0f172a");
+    let dark_page = parse_document(&v).unwrap();
+    assert!(marks(&dark_page, pm(true), WHITE).iter().all(|x| x.0 != "ov" && x.0 != "gr"));
+    // a light overlay (rgba(255,255,255,0.1)) on that dark page stays dark: no mark either
+    v["nodes"]["ov"]["style"]["backgroundColor"] = serde_json::json!("rgba(255,255,255,0.1)");
+    assert!(marks(&parse_document(&v).unwrap(), pm(true), WHITE).iter().all(|x| x.0 != "ov"));
+    // (b) worst-case stop: a gradient white → #0f172a: the light blue gets 1.32:1 at the navy end, the dark one 1.8:1
+    // at the white end → dark, and under 4.5:1 → ink (slate 1.0 vs white 1.0 at the far ends: the higher wins)
+    let mut v: serde_json::Value = serde_json::from_str(A13_SURFACES_DOC).unwrap();
+    v["nodes"]["gr"]["style"]["backgroundGradient"]["stops"][1]["color"] = serde_json::json!("#ffffff");
+    let mixed = marks(&parse_document(&v).unwrap(), pm(false), WHITE);
+    assert!(mixed.iter().any(|x| x.0 == "gr" && x.2.is_some()), "{mixed:?}");
+    // (c) a mid-grey page root gets the mark itself (its page block gives no ink)
+    let mut v: serde_json::Value = serde_json::from_str(A13_SECTIONS_DOC).unwrap();
+    v["nodes"]["root"]["style"]["backgroundColor"] = serde_json::json!("#808080");
+    let grey = parse_document(&v).unwrap();
+    assert!(marks(&grey, pm(true), WHITE).contains(&m("root", "dark", Some("black"))));
+    // band edges: #757575 (L 0.178) → white; #7f7f7f (L 0.212) → black; #858585 (L 0.235) → slate
+    for (bg, ink) in [("#757575", "white"), ("#7f7f7f", "black"), ("#858585", "slate")] {
+        let mut v: serde_json::Value = serde_json::from_str(A13_SURFACES_DOC).unwrap();
+        v["nodes"]["g80"]["style"]["backgroundColor"] = serde_json::json!(bg);
+        let t = marks(&parse_document(&v).unwrap(), pm(false), WHITE);
+        assert!(t.iter().any(|x| x.0 == "g80" && x.2 == Some(ink)), "{bg}: {t:?}");
+    }
+}
+
+#[test]
+fn s9d_compile_and_export_carry_the_ink() {
+    let d = fixture(A13_SURFACES_DOC);
+    let html = compile(&d, &CompileOptions::default()).unwrap();
+    assert_eq!(html.matches(r#" data-wb-tone="dark" data-wb-ink="black">"#).count(), 2);
+    assert_eq!(html.matches(r#" data-wb-tone="dark" data-wb-ink="white">"#).count(), 1);
+    let ink_css = r#"[data-wb-ink="slate"]{--wb-a13-link:#0f172a;--wb-a13-link-hover:#0f172a}[data-wb-ink="white"]{--wb-a13-link:#ffffff;--wb-a13-link-hover:#ffffff}[data-wb-ink="black"]{--wb-a13-link:#000000;--wb-a13-link-hover:#000000}"#;
+    assert!(html.contains(ink_css));
+    // the ink rules come after the tone values (same element: ink wins) and before the rules that read them
+    assert!(html.find(r#"[data-wb-tone="light"]{"#).unwrap() < html.find(ink_css).unwrap());
+    assert!(html.find(ink_css).unwrap() < html.find(":where([data-wb-tone]) .t-link{").unwrap());
+    let zip = export_zip(&d);
+    let site: serde_json::Value = serde_json::from_str(&zip_entry(&zip, "src/data/site.json")).unwrap();
+    assert_eq!(site["nodes"]["g80"]["a13Ink"], "black");
+    assert_eq!(site["pages"][0]["nodes"]["g6b"]["a13Ink"], "white");
+    assert!(site["nodes"]["ov"].get("a13Ink").is_none() && site["nodes"]["ov"]["a13Tone"] == "dark");
+    assert!(zip_entry(&zip, "src/styles/kinds.css").contains(ink_css));
+    assert!(zip_entry(&zip, "src/lib/render-node.tsx").contains(r#"extra["data-wb-ink"] = node.a13Ink"#));
+    // S9c sections (no ink anywhere): no ink rules
+    assert!(!zip_entry(&export_zip(&fixture(A13_SECTIONS_DOC)), "src/styles/kinds.css").contains("data-wb-ink"));
 }

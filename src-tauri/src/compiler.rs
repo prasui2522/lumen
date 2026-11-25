@@ -157,7 +157,7 @@ fn build(doc: &PageDocument, opts: &CompileOptions) -> Result<(String, String), 
     };
     // S9c: compile() has no dark body, so a see-through page starts light.
     if doc.meta.a13_colors() {
-        c.tones = a13_tones(&doc.nodes, &doc.root, Some(page_surface(root) == PageSurface::Dark));
+        c.tones = a13_tones(&doc.nodes, &doc.root, Some(page_mark(page_surface(root) == PageSurface::Dark)), Some([255.0; 3]));
     }
     c.render(&doc.root, 0, false);
 
@@ -176,7 +176,7 @@ fn build(doc: &PageDocument, opts: &CompileOptions) -> Result<(String, String), 
         }
         // S9c: toned surfaces (after the page block: the nearest surface wins over the page)
         if !c.tones.is_empty() {
-            css.push_str(&a13_tone_css(b, l, true));
+            css.push_str(&a13_tone_css(b, l, true, c.tones.values().any(|m| m.ink.is_some())));
         }
     }
     for lvl in &c.used_levels {
@@ -993,7 +993,13 @@ const A13_TONE_SET: A13Set = A13Set {
 pub const TONE_ATTR: &str = "data-wb-tone";
 
 /// S9c: the tone custom properties + the rules that read them (only emitted when some node carries a tone).
-pub(crate) fn a13_tone_css(button: bool, link: bool, compile: bool) -> String {
+/// S9d (c): on a surface where the tone's link blue is under 4.5:1, the link / ring ink (`slate`, `white`, `black`);
+/// always next to `data-wb-tone` (whose rule resets the link values, so a nested surface without ink drops it).
+pub const INK_ATTR: &str = "data-wb-ink";
+
+/// S9c: the tone custom properties + the rules that read them (only emitted when some node carries a tone).
+/// S9d: `ink` adds the ink rules (after the tone ones: the ink wins on the same element).
+pub(crate) fn a13_tone_css(button: bool, link: bool, compile: bool, ink: bool) -> String {
     if !(button || link) {
         return String::new();
     }
@@ -1001,57 +1007,146 @@ pub(crate) fn a13_tone_css(button: bool, link: bool, compile: bool) -> String {
         "[{TONE_ATTR}=\"dark\"]{{--wb-a13-bg:{A13_DARK_BG};--wb-a13-fg:{A13_DARK_FG};--wb-a13-hover:{A13_DARK_HOVER};--wb-a13-active:{A13_DARK_ACTIVE};--wb-a13-link:{A13_DARK_BG};--wb-a13-link-hover:{A13_DARK_HOVER}}}\
          [{TONE_ATTR}=\"light\"]{{--wb-a13-bg:#0369a1;--wb-a13-fg:#ffffff;--wb-a13-hover:#075985;--wb-a13-active:#0c4a6e;--wb-a13-link:#0369a1;--wb-a13-link-hover:#075985}}"
     );
+    if ink {
+        out.push_str(&format!(
+            "[{INK_ATTR}=\"slate\"]{{--wb-a13-link:#0f172a;--wb-a13-link-hover:#0f172a}}\
+             [{INK_ATTR}=\"white\"]{{--wb-a13-link:#ffffff;--wb-a13-link-hover:#ffffff}}\
+             [{INK_ATTR}=\"black\"]{{--wb-a13-link:#000000;--wb-a13-link-hover:#000000}}"
+        ));
+    }
     out.push_str(&a13_scoped_css(button, link, &[("", "", format!("[{TONE_ATTR}]"))], compile, &A13_TONE_SET));
     out
 }
 
-/// `Some(rgb)` for a fully opaque colour only (S9c "solid"): partial alpha, transparent and tokens are not solid.
-fn solid_rgb(v: &str) -> Option<[f64; 3]> {
+/// S9d: a background colour with its alpha (`None` when it cannot be read; `transparent` → alpha 0; a `var(…)`
+/// token is unknown).
+fn rgba_of(v: &str) -> Option<([f64; 3], f64)> {
     let l = v.trim().to_ascii_lowercase();
-    let opaque = match l.strip_prefix('#') {
-        Some(h) if h.len() == 4 => h.ends_with('f'),
-        Some(h) if h.len() == 8 => h.ends_with("ff"),
-        Some(_) => true,
-        None if l.starts_with("rgba(") => l.trim_end_matches(')').rsplit(|c: char| c == ',' || c == '/').next().is_some_and(|a| a.trim().parse::<f64>().is_ok_and(|a| a >= 1.0)),
-        None => true,
+    if l.is_empty() || l.starts_with("var(") {
+        return None;
+    }
+    if l == "transparent" || l == "none" {
+        return Some(([0.0; 3], 0.0));
+    }
+    let alpha = match l.strip_prefix('#') {
+        Some(h) if h.len() == 4 => u8::from_str_radix(&h[3..], 16).ok()? as f64 * 17.0 / 255.0,
+        Some(h) if h.len() == 8 => u8::from_str_radix(&h[6..], 16).ok()? as f64 / 255.0,
+        Some(_) => 1.0,
+        None if l.starts_with("rgba(") || l.contains('/') => {
+            let a = l.trim_end_matches(')').rsplit(|c: char| c == ',' || c == '/').next()?.trim().to_string();
+            match a.strip_suffix('%') {
+                Some(p) => p.trim().parse::<f64>().ok()? / 100.0,
+                None => a.parse::<f64>().ok()?,
+            }
+        }
+        None => 1.0,
     };
-    if opaque { css_colour(&l).flatten() } else { None }
+    let rgb = css_colour(&l)?.unwrap_or([0.0; 3]);
+    Some((rgb, alpha.clamp(0.0, 1.0)))
 }
 
-/// S9c: which A13 tone a solid background asks for (same rule as `page_surface`).
-fn tone_of(rgb: [f64; 3]) -> bool {
-    contrast([56.0, 189.0, 248.0], rgb) > contrast([3.0, 105.0, 161.0], rgb)
+/// S9d (a): a colour painted over `under` (`None` = unknown): opaque → itself; translucent → composited when
+/// `under` is known, else unknown.
+fn over(c: ([f64; 3], f64), under: Option<[f64; 3]>) -> Option<[f64; 3]> {
+    if c.1 >= 1.0 {
+        return Some(c.0);
+    }
+    let u = under?;
+    Some([0, 1, 2].map(|i| c.0[i] * c.1 + u[i] * (1.0 - c.1)))
 }
 
-/// S9c (FOLLOWUPS 11 (i)): the tone of every surface node that needs one, walking from the page root. `start` is the
-/// page's own surface: `Some(true)` dark, `Some(false)` light, `None` unknown (a see-through page in a darkMode auto
-/// export, dark or light with the OS). A surface whose own solid background reads better with the other tone than
-/// the surface around it gets `dark` / `light`; the same tone as around it needs nothing (so a page without dark
-/// surfaces gets no attribute at all). Gradients / images are not looked at.
-pub(crate) fn a13_tones(nodes: &HashMap<String, Node>, root: &str, start: Option<bool>) -> HashMap<String, &'static str> {
-    fn walk(nodes: &HashMap<String, Node>, id: &str, ctx: Option<bool>, out: &mut HashMap<String, &'static str>, seen: &mut HashSet<String>) {
+const A13_DARK_LINK_RGB: [f64; 3] = [56.0, 189.0, 248.0];
+const A13_LIGHT_LINK_RGB: [f64; 3] = [3.0, 105.0, 161.0];
+
+/// S9c / S9d: what the A13 rules give inside a surface: the tone (`dark` / `light` button + link set) and, when the
+/// tone's link blue is under 4.5:1 there (mid-grey), the ink that replaces the link / ring colour (`slate` `#0f172a`,
+/// `white` `#ffffff`, or `black` `#000000` in the 0.185–0.216 luminance band). Button fills never change.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct A13Mark {
+    pub tone: &'static str,
+    pub ink: Option<&'static str>,
+}
+
+/// S9d: classify a surface whose visible colours are `stops` (one for a plain colour; every stop of a gradient).
+/// (b) the tone is the one whose link has the better worst-case contrast; the worst stop for it decides the ink.
+fn a13_mark(stops: &[[f64; 3]]) -> (A13Mark, [f64; 3]) {
+    let worst = |link: [f64; 3]| stops.iter().copied().map(|s| (contrast(link, s), s)).fold((f64::INFINITY, [0.0; 3]), |m, x| if x.0 < m.0 { x } else { m });
+    let (wd, wl) = (worst(A13_DARK_LINK_RGB), worst(A13_LIGHT_LINK_RGB));
+    let dark = wd.0 > wl.0;
+    let (c, s) = if dark { wd } else { wl };
+    let ink = if c >= 4.5 {
+        None
+    } else if (0.185..=0.216).contains(&rel_luminance(s)) {
+        Some("black")
+    } else {
+        let min = |ink: [f64; 3]| stops.iter().map(|s| contrast(ink, *s)).fold(f64::INFINITY, f64::min);
+        Some(if min([15.0, 23.0, 42.0]) > min([255.0, 255.0, 255.0]) { "slate" } else { "white" })
+    };
+    (A13Mark { tone: if dark { "dark" } else { "light" }, ink }, s)
+}
+
+/// S9d: the visible colours of a node's own background over `under`: `None` = no background of its own;
+/// `Some(None)` = it paints but cannot be classified (a token, or translucent over an unknown colour).
+fn surface_stops(bg: Option<&str>, grad: Option<&GradientValue>, under: Option<[f64; 3]>) -> Option<Option<Vec<[f64; 3]>>> {
+    let own = match bg.map(rgba_of) {
+        None => None,
+        Some(None) => return Some(None),
+        Some(Some(c)) if c.1 <= 0.0 => None,
+        Some(Some(c)) => Some(c),
+    };
+    let base = match own {
+        Some(c) => over(c, under),
+        None => under,
+    };
+    if let Some(g) = grad.filter(|g| gradient_css(g).is_some()) {
+        let stops: Option<Vec<_>> = g.stops.as_deref().unwrap_or(&[]).iter().take(8)
+            .filter(|s| s.color.as_deref().and_then(css_color).is_some())
+            .map(|s| s.color.as_deref().and_then(rgba_of).and_then(|c| over(c, base)))
+            .collect();
+        return Some(stops);
+    }
+    own.map(|_| base.map(|b| vec![b]))
+}
+
+/// S9c (FOLLOWUPS 11 (i)) + S9d: the A13 mark of every surface that needs one, walking from the page root (which can
+/// get one too: a mid-grey page). `applied` is what the page-level rules already give (`None` = unknown: a
+/// see-through page in a darkMode auto export); `under` the colour behind the page root (`None` = unknown). A
+/// surface is the page root or a node with children that paints its own background: a colour (translucent ones
+/// composited over the surface behind, S9d (a)) and / or a gradient (every stop, S9d (b)). It is marked only when
+/// its mark differs from the one around it, so a page without such surfaces gets nothing. Images are not looked at.
+pub(crate) fn a13_tones(nodes: &HashMap<String, Node>, root: &str, applied: Option<A13Mark>, under: Option<[f64; 3]>) -> HashMap<String, A13Mark> {
+    fn visit(nodes: &HashMap<String, Node>, id: &str, is_root: bool, applied: Option<A13Mark>, under: Option<[f64; 3]>, out: &mut HashMap<String, A13Mark>, seen: &mut HashSet<String>) {
         let Some(n) = nodes.get(id) else { return };
         if !seen.insert(id.to_string()) {
             return;
         }
-        for c in n.children() {
-            let Some(cn) = nodes.get(c) else { continue };
-            let mut here = ctx;
-            if !cn.children().is_empty() {
-                if let Some(rgb) = cn.style.background_color.as_deref().and_then(solid_rgb) {
-                    let dark = tone_of(rgb);
-                    if ctx != Some(dark) {
-                        out.insert(c.clone(), if dark { "dark" } else { "light" });
+        let (mut applied, mut under) = (applied, under);
+        if is_root || !n.children().is_empty() {
+            let st = if is_root { resolved_style_for(n, true) } else { n.style.clone() };
+            match surface_stops(st.background_color.as_deref(), st.background_gradient.as_ref(), under) {
+                None => {}
+                Some(None) => under = None,
+                Some(Some(stops)) => {
+                    let (mark, s) = a13_mark(&stops);
+                    if applied != Some(mark) {
+                        out.insert(id.to_string(), mark);
                     }
-                    here = Some(dark);
+                    (applied, under) = (Some(mark), Some(s));
                 }
             }
-            walk(nodes, c, here, out, seen);
+        }
+        for c in n.children() {
+            visit(nodes, c, false, applied, under, out, seen);
         }
     }
     let mut out = HashMap::new();
-    walk(nodes, root, start, &mut out, &mut HashSet::new());
+    visit(nodes, root, true, applied, under, &mut out, &mut HashSet::new());
     out
+}
+
+/// S9d: the mark the page-level rules give (`page_surface`: dark page → dark, otherwise light).
+pub(crate) fn page_mark(dark: bool) -> A13Mark {
+    A13Mark { tone: if dark { "dark" } else { "light" }, ink: None }
 }
 
 fn a13_scoped_css(button: bool, link: bool, scopes: &[(&str, &str, String)], compile: bool, v: &A13Set) -> String {
@@ -2193,9 +2288,9 @@ struct Compiler<'a> {
     /// taken by the next `open` whose classes contain that class).
     pending_hook: Option<(String, String)>,
     /// S9c: `(nN class, tone)` waiting for the node's root element (like `pending_hook`).
-    pending_tone: Option<(String, &'static str)>,
+    pending_tone: Option<(String, A13Mark)>,
     /// S9c: A13 tones of this page's surfaces (`a13_tones`); empty outside A13 projects.
-    tones: HashMap<String, &'static str>,
+    tones: HashMap<String, A13Mark>,
     /// B0.1 item 3: set once the page root's `data-wb-page` is written.
     page_attr_done: bool,
     /// B3.1 (§7.3): `.nN` classes that emit a text gradient — need forced-colours fallback.
@@ -2796,8 +2891,12 @@ impl<'a> Compiler<'a> {
         if self.pending_tone.as_ref().is_some_and(|(c, _)| {
             classes.iter().any(|x| x == c || x.split_whitespace().any(|p| p == c.as_str()))
         }) {
-            let (_, t) = self.pending_tone.take().unwrap_or_default();
-            self.body.push_str(&format!(" {TONE_ATTR}=\"{t}\""));
+            if let Some((_, m)) = self.pending_tone.take() {
+                self.body.push_str(&format!(" {TONE_ATTR}=\"{}\"", m.tone));
+                if let Some(ink) = m.ink {
+                    self.body.push_str(&format!(" {INK_ATTR}=\"{ink}\""));
+                }
+            }
         }
         self.body.push('>');
     }

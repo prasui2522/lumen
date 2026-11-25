@@ -1,0 +1,524 @@
+{
+  "baseDefaults": {
+    "button": {
+      "backgroundColor": "#0369a1",
+      "borderRadius": 8.0,
+      "borderStyle": "none",
+      "borderWidth": 0.0,
+      "color": "#ffffff",
+      "display": "inline-block",
+      "fontSize": 16.0,
+      "fontWeight": 600,
+      "lineHeight": "1.25",
+      "margin": 0.0,
+      "padding": {
+        "b": 10.0,
+        "l": 16.0,
+        "r": 16.0,
+        "t": 10.0
+      },
+      "textAlign": "center"
+    },
+    "container": {
+      "display": "flex",
+      "width": "100%"
+    },
+    "link": {
+      "color": "#0369a1",
+      "display": "inline",
+      "fontSize": 16.0,
+      "fontWeight": 500,
+      "margin": 0.0,
+      "padding": 0.0,
+      "textAlign": "left"
+    },
+    "page": {
+      "backgroundColor": "#ffffff",
+      "color": "#0f172a",
+      "display": "block",
+      "fontFamily": "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+      "fontSize": 16.0,
+      "lineHeight": "1.5",
+      "margin": 0.0,
+      "minHeight": "100%",
+      "padding": 0.0,
+      "width": "100%"
+    },
+    "section": {
+      "backgroundColor": "transparent",
+      "display": "block",
+      "padding": {
+        "b": 32.0,
+        "l": 24.0,
+        "r": 24.0,
+        "t": 32.0
+      },
+      "width": "100%"
+    }
+  },
+  "headingFontSizes": [
+    40.0,
+    32.0,
+    28.0,
+    24.0,
+    20.0,
+    18.0
+  ],
+  "meta": {
+    "defaultColors": "a13",
+    "lang": "th",
+    "title": "S9d surfaces"
+  },
+  "nodes": {
+    "b1": {
+      "id": "b1",
+      "props": {
+        "label": "Overlay button",
+        "type": "button"
+      },
+      "style": {},
+      "type": "button"
+    },
+    "b3": {
+      "id": "b3",
+      "props": {
+        "label": "Grey button",
+        "type": "button"
+      },
+      "style": {},
+      "type": "button"
+    },
+    "g6b": {
+      "a13Ink": "white",
+      "a13Tone": "dark",
+      "id": "g6b",
+      "props": {
+        "children": [
+          "l4"
+        ],
+        "type": "container"
+      },
+      "style": {
+        "backgroundColor": "#6b7280",
+        "padding": {
+          "b": 16.0,
+          "l": 16.0,
+          "r": 16.0,
+          "t": 16.0
+        }
+      },
+      "type": "container"
+    },
+    "g7a": {
+      "a13Ink": "black",
+      "a13Tone": "dark",
+      "id": "g7a",
+      "props": {
+        "children": [
+          "l5"
+        ],
+        "type": "container"
+      },
+      "style": {
+        "backgroundColor": "#7a7a7a",
+        "padding": {
+          "b": 16.0,
+          "l": 16.0,
+          "r": 16.0,
+          "t": 16.0
+        }
+      },
+      "type": "container"
+    },
+    "g80": {
+      "a13Ink": "black",
+      "a13Tone": "dark",
+      "id": "g80",
+      "props": {
+        "children": [
+          "b3",
+          "l3"
+        ],
+        "type": "container"
+      },
+      "style": {
+        "backgroundColor": "#808080",
+        "padding": {
+          "b": 16.0,
+          "l": 16.0,
+          "r": 16.0,
+          "t": 16.0
+        }
+      },
+      "type": "container"
+    },
+    "gr": {
+      "a13Tone": "dark",
+      "id": "gr",
+      "props": {
+        "children": [
+          "l2"
+        ],
+        "type": "section"
+      },
+      "style": {
+        "backgroundGradient": {
+          "angle": 180.0,
+          "kind": "linear",
+          "stops": [
+            {
+              "at": 0.0,
+              "color": "#0f172a"
+            },
+            {
+              "at": 100.0,
+              "color": "#1e293b"
+            }
+          ]
+        },
+        "padding": {
+          "b": 16.0,
+          "l": 16.0,
+          "r": 16.0,
+          "t": 16.0
+        }
+      },
+      "type": "section"
+    },
+    "l1": {
+      "id": "l1",
+      "props": {
+        "href": "https://example.com/l1",
+        "label": "Overlay link",
+        "type": "link"
+      },
+      "style": {},
+      "type": "link"
+    },
+    "l2": {
+      "id": "l2",
+      "props": {
+        "href": "https://example.com/l2",
+        "label": "Gradient link",
+        "type": "link"
+      },
+      "style": {},
+      "type": "link"
+    },
+    "l3": {
+      "id": "l3",
+      "props": {
+        "href": "https://example.com/l3",
+        "label": "Grey 808080 link",
+        "type": "link"
+      },
+      "style": {},
+      "type": "link"
+    },
+    "l4": {
+      "id": "l4",
+      "props": {
+        "href": "https://example.com/l4",
+        "label": "Grey 6b7280 link",
+        "type": "link"
+      },
+      "style": {},
+      "type": "link"
+    },
+    "l5": {
+      "id": "l5",
+      "props": {
+        "href": "https://example.com/l5",
+        "label": "Grey 7a7a7a link",
+        "type": "link"
+      },
+      "style": {},
+      "type": "link"
+    },
+    "l9": {
+      "id": "l9",
+      "props": {
+        "href": "https://example.com/l9",
+        "label": "Page link",
+        "type": "link"
+      },
+      "style": {},
+      "type": "link"
+    },
+    "ov": {
+      "a13Tone": "dark",
+      "id": "ov",
+      "props": {
+        "children": [
+          "b1",
+          "l1"
+        ],
+        "type": "section"
+      },
+      "style": {
+        "backgroundColor": "rgba(15,23,42,0.9)",
+        "padding": {
+          "b": 16.0,
+          "l": 16.0,
+          "r": 16.0,
+          "t": 16.0
+        }
+      },
+      "type": "section"
+    },
+    "root": {
+      "id": "root",
+      "props": {
+        "children": [
+          "ov",
+          "gr",
+          "g80",
+          "g6b",
+          "g7a",
+          "l9"
+        ],
+        "type": "page"
+      },
+      "style": {
+        "padding": {
+          "b": 24.0,
+          "l": 24.0,
+          "r": 24.0,
+          "t": 24.0
+        }
+      },
+      "type": "page"
+    }
+  },
+  "pages": [
+    {
+      "id": "home",
+      "name": "หน้าแรก",
+      "nodes": {
+        "b1": {
+          "id": "b1",
+          "props": {
+            "label": "Overlay button",
+            "type": "button"
+          },
+          "style": {},
+          "type": "button"
+        },
+        "b3": {
+          "id": "b3",
+          "props": {
+            "label": "Grey button",
+            "type": "button"
+          },
+          "style": {},
+          "type": "button"
+        },
+        "g6b": {
+          "a13Ink": "white",
+          "a13Tone": "dark",
+          "id": "g6b",
+          "props": {
+            "children": [
+              "l4"
+            ],
+            "type": "container"
+          },
+          "style": {
+            "backgroundColor": "#6b7280",
+            "padding": {
+              "b": 16.0,
+              "l": 16.0,
+              "r": 16.0,
+              "t": 16.0
+            }
+          },
+          "type": "container"
+        },
+        "g7a": {
+          "a13Ink": "black",
+          "a13Tone": "dark",
+          "id": "g7a",
+          "props": {
+            "children": [
+              "l5"
+            ],
+            "type": "container"
+          },
+          "style": {
+            "backgroundColor": "#7a7a7a",
+            "padding": {
+              "b": 16.0,
+              "l": 16.0,
+              "r": 16.0,
+              "t": 16.0
+            }
+          },
+          "type": "container"
+        },
+        "g80": {
+          "a13Ink": "black",
+          "a13Tone": "dark",
+          "id": "g80",
+          "props": {
+            "children": [
+              "b3",
+              "l3"
+            ],
+            "type": "container"
+          },
+          "style": {
+            "backgroundColor": "#808080",
+            "padding": {
+              "b": 16.0,
+              "l": 16.0,
+              "r": 16.0,
+              "t": 16.0
+            }
+          },
+          "type": "container"
+        },
+        "gr": {
+          "a13Tone": "dark",
+          "id": "gr",
+          "props": {
+            "children": [
+              "l2"
+            ],
+            "type": "section"
+          },
+          "style": {
+            "backgroundGradient": {
+              "angle": 180.0,
+              "kind": "linear",
+              "stops": [
+                {
+                  "at": 0.0,
+                  "color": "#0f172a"
+                },
+                {
+                  "at": 100.0,
+                  "color": "#1e293b"
+                }
+              ]
+            },
+            "padding": {
+              "b": 16.0,
+              "l": 16.0,
+              "r": 16.0,
+              "t": 16.0
+            }
+          },
+          "type": "section"
+        },
+        "l1": {
+          "id": "l1",
+          "props": {
+            "href": "https://example.com/l1",
+            "label": "Overlay link",
+            "type": "link"
+          },
+          "style": {},
+          "type": "link"
+        },
+        "l2": {
+          "id": "l2",
+          "props": {
+            "href": "https://example.com/l2",
+            "label": "Gradient link",
+            "type": "link"
+          },
+          "style": {},
+          "type": "link"
+        },
+        "l3": {
+          "id": "l3",
+          "props": {
+            "href": "https://example.com/l3",
+            "label": "Grey 808080 link",
+            "type": "link"
+          },
+          "style": {},
+          "type": "link"
+        },
+        "l4": {
+          "id": "l4",
+          "props": {
+            "href": "https://example.com/l4",
+            "label": "Grey 6b7280 link",
+            "type": "link"
+          },
+          "style": {},
+          "type": "link"
+        },
+        "l5": {
+          "id": "l5",
+          "props": {
+            "href": "https://example.com/l5",
+            "label": "Grey 7a7a7a link",
+            "type": "link"
+          },
+          "style": {},
+          "type": "link"
+        },
+        "l9": {
+          "id": "l9",
+          "props": {
+            "href": "https://example.com/l9",
+            "label": "Page link",
+            "type": "link"
+          },
+          "style": {},
+          "type": "link"
+        },
+        "ov": {
+          "a13Tone": "dark",
+          "id": "ov",
+          "props": {
+            "children": [
+              "b1",
+              "l1"
+            ],
+            "type": "section"
+          },
+          "style": {
+            "backgroundColor": "rgba(15,23,42,0.9)",
+            "padding": {
+              "b": 16.0,
+              "l": 16.0,
+              "r": 16.0,
+              "t": 16.0
+            }
+          },
+          "type": "section"
+        },
+        "root": {
+          "id": "root",
+          "props": {
+            "children": [
+              "ov",
+              "gr",
+              "g80",
+              "g6b",
+              "g7a",
+              "l9"
+            ],
+            "type": "page"
+          },
+          "style": {
+            "padding": {
+              "b": 24.0,
+              "l": 24.0,
+              "r": 24.0,
+              "t": 24.0
+            }
+          },
+          "type": "page"
+        }
+      },
+      "path": "/",
+      "root": "root"
+    }
+  ],
+  "root": "root",
+  "version": 1
+}

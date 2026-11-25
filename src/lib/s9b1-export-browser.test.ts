@@ -416,3 +416,54 @@ describe.skipIf(!CHROME || !HAS_TPL_DEPS)("S9c section scoping in real Chromium 
     }
   }, 300000);
 });
+
+/* ---------------- S9d: translucent / gradient surfaces; mid-grey link + ring ink ---------------- */
+const S9D_LABELS = ["Overlay button", "Overlay link", "Gradient link", "Grey button", "Grey 808080 link", "Grey 6b7280 link", "Grey 7a7a7a link", "Page link"];
+
+describe.skipIf(!CHROME || !HAS_TPL_DEPS)("S9d surfaces in real Chromium (served export + compile())", () => {
+  test("rgba overlay and dark gradient → dark values; mid-grey links / rings take the ink; button fills unchanged", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "s9dx-"));
+    const shots = process.env.S9B1_SHOTS;
+    const { serve, stopAll } = servers();
+    try {
+      const site = serve(buildVite(dir, "a13-surfaces"), Number(process.env.S9D_PORT ?? 0));
+      const st = serve(dir);
+      const shotDir = (n: string) => (shots ? (mkdirSync(join(shots, n), { recursive: true }), join(shots, n)) : undefined);
+      const r = await withChrome(async (open) => ({
+        exportLightOs: await scenario(await open(`${site}/`, LIGHT_OS), shotDir("s9d-export-light-os"), S9D_LABELS, S9D_LABELS),
+        exportDarkOs: await scenario(await open(`${site}/`, DARK_OS), shotDir("s9d-export-dark-os"), S9D_LABELS, S9D_LABELS),
+        static: await scenario(await open(`${st}/a13-surfaces.static.html`, LIGHT_OS), shotDir("s9d-static"), S9D_LABELS, S9D_LABELS),
+      }));
+      if (shots) writeFileSync(join(shots, "s9d-computed.json"), JSON.stringify(r, null, 2));
+      const BLACK = "rgb(0, 0, 0)", WHITE = "rgb(255, 255, 255)";
+      const link = (x: any, l: string, c: string, hover: string) => {
+        expect(x.base[l], l).toMatchObject({ color: c, deco: "underline" });
+        expect(x[`hover:${l}`].color, l).toBe(hover);
+        expect(x[`focus:${l}`], l).toMatchObject({ focused: true, focusVisible: true, outlineColor: c, ...RING });
+      };
+      for (const [k, x] of Object.entries(r)) {
+        const fb = k !== "static"; // compile()'s action-less button is a non-focusable span
+        expect(x.base["Page link"].pageBg, k).toBe(A13.white);
+        // (a) rgba(15,23,42,0.9) over white → dark values
+        expect(x.base["Overlay button"]).toMatchObject({ bg: DARK.bg, color: DARK.fg });
+        expect(x["hover:Overlay button"].bg).toBe(DARK.hover);
+        expect(x["active:Overlay button"].bg).toBe(DARK.active);
+        if (fb) expect(x["focus:Overlay button"]).toMatchObject({ focused: true, outlineColor: DARK.bg, ...RING });
+        link(x, "Overlay link", DARK.bg, DARK.hover);
+        // (b) #0f172a → #1e293b gradient → dark values
+        link(x, "Gradient link", DARK.bg, DARK.hover);
+        // (c) mid-grey: link + ring take the ink, still underlined; the button fill stays the tone's
+        link(x, "Grey 808080 link", BLACK, BLACK);
+        link(x, "Grey 7a7a7a link", BLACK, BLACK);
+        link(x, "Grey 6b7280 link", WHITE, WHITE);
+        expect(x.base["Grey button"]).toMatchObject({ bg: DARK.bg, color: DARK.fg });
+        if (fb) expect(x["focus:Grey button"]).toMatchObject({ focused: true, outlineColor: BLACK, ...RING });
+        // outside: the page's light values
+        link(x, "Page link", A13.bg, A13.hover);
+      }
+    } finally {
+      stopAll();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 300000);
+});

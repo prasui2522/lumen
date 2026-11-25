@@ -1,0 +1,222 @@
+{
+  "version": 1,
+  "meta": {
+    "title": "S9d surfaces",
+    "lang": "th",
+    "defaultColors": "a13"
+  },
+  "root": "root",
+  "nodes": {
+    "root": {
+      "id": "root",
+      "type": "page",
+      "props": {
+        "type": "page",
+        "children": [
+          "ov",
+          "gr",
+          "g80",
+          "g6b",
+          "g7a",
+          "l9"
+        ]
+      },
+      "style": {
+        "padding": {
+          "t": 24,
+          "r": 24,
+          "b": 24,
+          "l": 24
+        }
+      }
+    },
+    "ov": {
+      "id": "ov",
+      "type": "section",
+      "props": {
+        "type": "section",
+        "children": [
+          "b1",
+          "l1"
+        ]
+      },
+      "style": {
+        "padding": {
+          "t": 16,
+          "r": 16,
+          "b": 16,
+          "l": 16
+        },
+        "backgroundColor": "rgba(15,23,42,0.9)"
+      }
+    },
+    "b1": {
+      "id": "b1",
+      "type": "button",
+      "props": {
+        "type": "button",
+        "label": "Overlay button"
+      },
+      "style": {}
+    },
+    "l1": {
+      "id": "l1",
+      "type": "link",
+      "props": {
+        "type": "link",
+        "label": "Overlay link",
+        "href": "https://example.com/l1"
+      },
+      "style": {}
+    },
+    "gr": {
+      "id": "gr",
+      "type": "section",
+      "props": {
+        "type": "section",
+        "children": [
+          "l2"
+        ]
+      },
+      "style": {
+        "padding": {
+          "t": 16,
+          "r": 16,
+          "b": 16,
+          "l": 16
+        },
+        "backgroundGradient": {
+          "kind": "linear",
+          "angle": 180,
+          "stops": [
+            {
+              "color": "#0f172a",
+              "at": 0
+            },
+            {
+              "color": "#1e293b",
+              "at": 100
+            }
+          ]
+        }
+      }
+    },
+    "l2": {
+      "id": "l2",
+      "type": "link",
+      "props": {
+        "type": "link",
+        "label": "Gradient link",
+        "href": "https://example.com/l2"
+      },
+      "style": {}
+    },
+    "g80": {
+      "id": "g80",
+      "type": "container",
+      "props": {
+        "type": "container",
+        "children": [
+          "b3",
+          "l3"
+        ]
+      },
+      "style": {
+        "padding": {
+          "t": 16,
+          "r": 16,
+          "b": 16,
+          "l": 16
+        },
+        "backgroundColor": "#808080"
+      }
+    },
+    "b3": {
+      "id": "b3",
+      "type": "button",
+      "props": {
+        "type": "button",
+        "label": "Grey button"
+      },
+      "style": {}
+    },
+    "l3": {
+      "id": "l3",
+      "type": "link",
+      "props": {
+        "type": "link",
+        "label": "Grey 808080 link",
+        "href": "https://example.com/l3"
+      },
+      "style": {}
+    },
+    "g6b": {
+      "id": "g6b",
+      "type": "container",
+      "props": {
+        "type": "container",
+        "children": [
+          "l4"
+        ]
+      },
+      "style": {
+        "padding": {
+          "t": 16,
+          "r": 16,
+          "b": 16,
+          "l": 16
+        },
+        "backgroundColor": "#6b7280"
+      }
+    },
+    "l4": {
+      "id": "l4",
+      "type": "link",
+      "props": {
+        "type": "link",
+        "label": "Grey 6b7280 link",
+        "href": "https://example.com/l4"
+      },
+      "style": {}
+    },
+    "g7a": {
+      "id": "g7a",
+      "type": "container",
+      "props": {
+        "type": "container",
+        "children": [
+          "l5"
+        ]
+      },
+      "style": {
+        "padding": {
+          "t": 16,
+          "r": 16,
+          "b": 16,
+          "l": 16
+        },
+        "backgroundColor": "#7a7a7a"
+      }
+    },
+    "l5": {
+      "id": "l5",
+      "type": "link",
+      "props": {
+        "type": "link",
+        "label": "Grey 7a7a7a link",
+        "href": "https://example.com/l5"
+      },
+      "style": {}
+    },
+    "l9": {
+      "id": "l9",
+      "type": "link",
+      "props": {
+        "type": "link",
+        "label": "Page link",
+        "href": "https://example.com/l9"
+      },
+      "style": {}
+    }
+  }
+}

@@ -167,15 +167,17 @@ pub fn export_folder_for(written: &Path) -> Result<PathBuf, String> {
 
 /// S9c: the A13 tones of one exported page's surfaces (empty outside A13 projects). A see-through page in a
 /// darkMode auto export starts unknown (its body follows the OS), elsewhere light.
-fn page_tones(doc: &PageDocument, page: &ProjectPage) -> HashMap<String, &'static str> {
-    use crate::compiler::{a13_tones, page_surface, PageSurface};
+fn page_tones(doc: &PageDocument, page: &ProjectPage) -> HashMap<String, crate::compiler::A13Mark> {
+    use crate::compiler::{a13_tones, page_mark, page_surface, PageSurface};
     let Some(root) = page.nodes.get(&page.root).filter(|_| doc.meta.a13_colors()) else { return HashMap::new() };
-    let start = match page_surface(root) {
-        PageSurface::Dark => Some(true),
-        PageSurface::SeeThrough if dark_mode_auto(doc) => None,
-        _ => Some(false),
+    let auto = dark_mode_auto(doc);
+    let applied = match page_surface(root) {
+        PageSurface::Dark => Some(page_mark(true)),
+        PageSurface::SeeThrough if auto => None,
+        _ => Some(page_mark(false)),
     };
-    a13_tones(&page.nodes, &page.root, start)
+    // S9d: behind the page root is the body: white, or (darkMode auto) whatever the OS gives
+    a13_tones(&page.nodes, &page.root, applied, if auto { None } else { Some([255.0; 3]) })
 }
 
 /// S9c: `a13Tone` on the site.json nodes that carry `data-wb-tone` (the template renders it; nothing is added for a
@@ -184,12 +186,18 @@ fn add_a13_tones(doc: &PageDocument, pages: &[ProjectPage], nodes: &mut Value, p
     for (i, page) in pages.iter().enumerate() {
         let tones = page_tones(doc, page);
         for (id, t) in &tones {
+            let put = |n: &mut serde_json::Map<String, Value>| {
+                n.insert("a13Tone".into(), json!(t.tone));
+                if let Some(ink) = t.ink {
+                    n.insert("a13Ink".into(), json!(ink));
+                }
+            };
             if let Some(n) = page_values.get_mut(i).and_then(|p| p.get_mut("nodes")).and_then(|ns| ns.get_mut(id)).and_then(Value::as_object_mut) {
-                n.insert("a13Tone".into(), json!(t));
+                put(n);
             }
             if i == 0 {
                 if let Some(n) = nodes.get_mut(id).and_then(Value::as_object_mut) {
-                    n.insert("a13Tone".into(), json!(t));
+                    put(n);
                 }
             }
         }
@@ -699,8 +707,10 @@ pub fn build_kinds_css(doc: &PageDocument, opts: &CompileOptions) -> Result<Stri
                 css.push_str(&a13_dark_css(button, link, &scopes, false));
             }
             // S9c: toned surfaces on any page (after the page blocks: the nearest surface wins)
-            if pages.iter().any(|p| !page_tones(doc, p).is_empty()) {
-                css.push_str(&crate::compiler::a13_tone_css(button, link, false));
+            let tones: Vec<_> = pages.iter().map(|p| page_tones(doc, p)).collect();
+            if tones.iter().any(|t| !t.is_empty()) {
+                let ink = tones.iter().any(|t| t.values().any(|m| m.ink.is_some()));
+                css.push_str(&crate::compiler::a13_tone_css(button, link, false, ink));
             }
         }
         css

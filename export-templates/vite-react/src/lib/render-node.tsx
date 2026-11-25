@@ -185,6 +185,7 @@ export function RenderNode({ id, ctx, inRow }: { id: string; ctx: Ctx; inRow?: b
   if (id === ctx.pageRoot) extra[PAGE_ATTR] = ctx.pageId ?? id;
   // S9c: a surface whose tone differs from around it (the kinds.css A13 rules read the nearest one)
   if (node.a13Tone === "dark" || node.a13Tone === "light") extra["data-wb-tone"] = node.a13Tone;
+  if (node.a13Ink === "slate" || node.a13Ink === "white" || node.a13Ink === "black") extra["data-wb-ink"] = node.a13Ink;
   const fams = overriddenFamilies(node.styleBreakpoints);
   for (const f of fx.families) fams.add(f);
   if (fams.size > 0 || fx.hook) {
