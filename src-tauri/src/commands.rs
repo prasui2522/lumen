@@ -191,8 +191,11 @@ pub async fn export_project(
         &opts,
         &files,
         db_model.as_ref(),
-    )?;
-    Ok(written.to_string_lossy().into_owned())
+    );
+    // S10a: the zip is on disk (or failed): drop the document, asset bytes and zip buffers, then hand the heap back
+    drop((doc, files, db_model));
+    crate::memory::release_heap_soon();
+    Ok(written?.to_string_lossy().into_owned())
 }
 
 /// S2 Tier 1 Preview: `site.json` + generated CSS (export bytes) + asset URLs for the
@@ -208,7 +211,11 @@ pub async fn preview_bundle(
         let conn = state.conn.lock().map_err(|_| "DB lock poisoned".to_string())?;
         crate::assets::preview_bundle_parts(&conn, &state.assets_dir, &project_id, &doc)?
     };
-    crate::export::build_preview_bundle(&doc, &opts, urls)
+    let bundle = crate::export::build_preview_bundle(&doc, &opts, urls);
+    // S10a: the bundle is serialised and sent after this returns; the trim runs 2 s later
+    drop(doc);
+    crate::memory::release_heap_soon();
+    bundle
 }
 
 /// R3: files on disk for the project folder (not `node_modules`).

@@ -13,6 +13,7 @@ mod icon_paths;
 mod chart_render;
 mod calendar_render;
 mod sidecar;
+mod memory;
 #[cfg(test)]
 mod a2_tests;
 #[cfg(test)]
@@ -59,6 +60,8 @@ fn respond_vite_bridge(
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // S10a: WebKit memory-pressure settings before the first web process (no-op off Linux).
+        .plugin(crate::memory::plugin())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_process::init())
