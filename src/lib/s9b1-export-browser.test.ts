@@ -129,7 +129,7 @@ const tab = async (c: Cdp) => {
 };
 const LABELS = ["A13 button", "A13 link", "Own button", "Own link"];
 
-async function scenario(c: Cdp, shots?: string) {
+async function scenario(c: Cdp, shots?: string, labels = LABELS, act = ["A13 button", "A13 link"]) {
   const shot = async (name: string) => {
     if (!shots) return;
     const { data } = await c.s("Page.captureScreenshot", { format: "png" });
@@ -138,9 +138,9 @@ async function scenario(c: Cdp, shots?: string) {
   const out: Record<string, any> = { hoverMedia: await c.ev(`matchMedia('(hover:hover)').matches`) };
   await mouse(c, "mouseMoved", 1270, 790);
   await Bun.sleep(300);
-  out.base = Object.fromEntries(await Promise.all(LABELS.map(async (l) => [l, await c.ev(READ(l))])));
+  out.base = Object.fromEntries(await Promise.all(labels.map(async (l) => [l, await c.ev(READ(l))])));
   await shot("base");
-  for (const l of LABELS) {
+  for (const l of labels) {
     const p = await center(c, l);
     await mouse(c, "mouseMoved", p.x, p.y);
     await Bun.sleep(350);
@@ -148,7 +148,7 @@ async function scenario(c: Cdp, shots?: string) {
     if (l === "A13 button") await shot("hover-button");
     if (l === "A13 link") await shot("hover-link");
   }
-  for (const l of ["A13 button", "A13 link"]) {
+  for (const l of act) {
     const p = await center(c, l);
     await mouse(c, "mouseMoved", p.x, p.y);
     await mouse(c, "mousePressed", p.x, p.y);
@@ -161,7 +161,7 @@ async function scenario(c: Cdp, shots?: string) {
   await Bun.sleep(250);
   // keyboard focus: Tab until each target is focused (keyboard → :focus-visible)
   await c.ev(`(document.activeElement&&document.activeElement.blur(),window.focus(),0)`);
-  for (const l of ["A13 button", "A13 link"]) {
+  for (const l of act) {
     for (let i = 0; i < 12; i++) {
       await tab(c);
       await Bun.sleep(60);
@@ -169,7 +169,7 @@ async function scenario(c: Cdp, shots?: string) {
     }
     await Bun.sleep(250);
     out[`focus:${l}`] = await c.ev(READ(l));
-    await shot(l === "A13 button" ? "focus-button" : "focus-link");
+    if (l === "A13 button" || l === "A13 link") await shot(l === "A13 button" ? "focus-button" : "focus-link");
   }
   return out;
 }
@@ -360,6 +360,56 @@ describe.skipIf(!CHROME || !HAS_TPL_DEPS)("S9b.2 dark scoping in real Chromium (
       light(r.staticDayDarkOs, false);
       dark(r.staticNight, false);
       light(r.staticClearDarkOs, false);
+    } finally {
+      stopAll();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 300000);
+});
+
+/* ---------------- S9c (FOLLOWUPS 11 (i)): the nearest solid surface decides, not only the page ---------------- */
+const S9C_LABELS = ["A13 button", "A13 link", "Own button", "Own link", "Card button", "Card link", "Inner link", "Page link"];
+const S9C_ACT = ["A13 button", "A13 link", "Card button", "Card link", "Inner link", "Page link"];
+
+describe.skipIf(!CHROME || !HAS_TPL_DEPS)("S9c section scoping in real Chromium (served export + compile())", () => {
+  test("dark section on a white page → dark values; white card inside → light again; own colours win", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "s9cx-"));
+    const shots = process.env.S9B1_SHOTS;
+    const { serve, stopAll } = servers();
+    try {
+      const site = serve(buildVite(dir, "a13-sections"), Number(process.env.S9C_PORT ?? 0));
+      const st = serve(dir);
+      const shotDir = (n: string) => (shots ? (mkdirSync(join(shots, n), { recursive: true }), join(shots, n)) : undefined);
+      const r = await withChrome(async (open) => ({
+        exportLightOs: await scenario(await open(`${site}/`, LIGHT_OS), shotDir("s9c-export-light-os"), S9C_LABELS, S9C_ACT),
+        exportDarkOs: await scenario(await open(`${site}/`, DARK_OS), shotDir("s9c-export-dark-os"), S9C_LABELS, S9C_ACT),
+        static: await scenario(await open(`${st}/a13-sections.static.html`, LIGHT_OS), shotDir("s9c-static"), S9C_LABELS, S9C_ACT),
+      }));
+      if (shots) writeFileSync(join(shots, "s9c-computed.json"), JSON.stringify(r, null, 2));
+      const LIGHT = { bg: A13.bg, fg: A13.white, hover: A13.hover, active: A13.active };
+      const tone = (x: any, button: string, link: string, v: typeof LIGHT, focusButton: boolean) => {
+        if (button) {
+          expect(x.base[button]).toMatchObject({ bg: v.bg, color: v.fg });
+          expect(x[`hover:${button}`]).toMatchObject({ bg: v.hover, opacity: "1" });
+          expect(x[`active:${button}`].bg).toBe(v.active);
+          if (focusButton) expect(x[`focus:${button}`]).toMatchObject({ focused: true, focusVisible: true, outlineColor: v.bg, ...RING });
+        }
+        expect(x.base[link]).toMatchObject({ color: v.bg, deco: "underline" });
+        expect(x[`hover:${link}`].color).toBe(v.hover);
+        expect(x[`focus:${link}`]).toMatchObject({ focused: true, focusVisible: true, outlineColor: v.bg, ...RING });
+      };
+      for (const [k, x] of Object.entries(r)) {
+        const fb = k !== "static"; // compile()'s action-less button is a non-focusable span
+        expect(x.base["A13 link"].pageBg, k).toBe(A13.white);
+        tone(x, "A13 button", "A13 link", DARK, fb); // (a) dark section (#0f172a) on a white page
+        tone(x, "Card button", "Card link", LIGHT, fb); // (b) white card inside it: light again
+        tone(x, "", "Inner link", DARK, fb); // #1e293b box inside the dark section: still dark
+        tone(x, "", "Page link", LIGHT, fb); // outside the section: the page's light values
+        expect(x.base["Own button"].bg).toBe("rgb(220, 38, 38)"); // own colours still win
+        expect(x["hover:Own button"].bg).toBe("rgb(220, 38, 38)");
+        expect(x.base["Own link"].color).toBe("rgb(22, 163, 74)");
+        expect(x["hover:Own link"].color).toBe("rgb(22, 163, 74)");
+      }
     } finally {
       stopAll();
       rmSync(dir, { recursive: true, force: true });

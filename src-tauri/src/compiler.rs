@@ -142,6 +142,8 @@ fn build(doc: &PageDocument, opts: &CompileOptions) -> Result<(String, String), 
         control_attrs: HashMap::new(),
         hook_base: String::new(),
         pending_hook: None,
+        pending_tone: None,
+        tones: HashMap::new(),
         page_attr_done: false,
         text_grad_forced: String::new(),
         state_css: String::new(),
@@ -153,6 +155,10 @@ fn build(doc: &PageDocument, opts: &CompileOptions) -> Result<(String, String), 
         fx_fallback: String::new(),
         relax_row_width: false,
     };
+    // S9c: compile() has no dark body, so a see-through page starts light.
+    if doc.meta.a13_colors() {
+        c.tones = a13_tones(&doc.nodes, &doc.root, Some(page_surface(root) == PageSurface::Dark));
+    }
     c.render(&doc.root, 0, false);
 
     let mut css = String::from(PREFLIGHT);
@@ -167,6 +173,10 @@ fn build(doc: &PageDocument, opts: &CompileOptions) -> Result<(String, String), 
         let (b, l) = (c.used_types.contains(&(NodeType::Button as u8)), c.used_types.contains(&(NodeType::Link as u8)));
         if (b || l) && page_surface(root) == PageSurface::Dark {
             css.push_str(&a13_dark_css(b, l, &[("", "", page_attr_selector(&page_scope_id(doc, opts)))], true));
+        }
+        // S9c: toned surfaces (after the page block: the nearest surface wins over the page)
+        if !c.tones.is_empty() {
+            css.push_str(&a13_tone_css(b, l, true));
         }
     }
     for lvl in &c.used_levels {
@@ -215,6 +225,8 @@ pub fn style_css(doc: &PageDocument, opts: &CompileOptions) -> Result<String, St
         control_attrs: HashMap::new(),
         hook_base: String::new(),
         pending_hook: None,
+        pending_tone: None,
+        tones: HashMap::new(),
         page_attr_done: false,
         text_grad_forced: String::new(),
         state_css: String::new(),
@@ -259,6 +271,8 @@ pub fn markup_kind_types(doc: &PageDocument, opts: &CompileOptions) -> Result<BT
         control_attrs: HashMap::new(),
         hook_base: String::new(),
         pending_hook: None,
+        pending_tone: None,
+        tones: HashMap::new(),
         page_attr_done: false,
         text_grad_forced: String::new(),
         state_css: String::new(),
@@ -940,6 +954,107 @@ pub(crate) fn page_attr_selector(page_id: &str) -> String {
 /// `a13_state_css`, so a node's own `.nN` colour, emitted later, wins; the export's (two classes on a state) match
 /// its light `.t-button:hover` rules and come later. Hover precedes active, so a press shows the active colour.
 pub(crate) fn a13_dark_css(button: bool, link: bool, scopes: &[(&str, &str, String)], compile: bool) -> String {
+    a13_scoped_css(button, link, scopes, compile, &A13_DARK_SET)
+}
+
+/// S9c: one A13 colour set (button fill / text / hover / active, link / hover, ring).
+pub(crate) struct A13Set {
+    bg: &'static str,
+    fg: &'static str,
+    hover: &'static str,
+    active: &'static str,
+    link: &'static str,
+    link_hover: &'static str,
+    ring: &'static str,
+}
+const A13_DARK_SET: A13Set = A13Set {
+    bg: A13_DARK_BG,
+    fg: A13_DARK_FG,
+    hover: A13_DARK_HOVER,
+    active: A13_DARK_ACTIVE,
+    link: A13_DARK_BG,
+    link_hover: A13_DARK_HOVER,
+    ring: A13_DARK_BG,
+};
+/// S9c: inside a toned surface the values come from the nearest `[data-wb-tone]` (custom properties inherit, so the
+/// nearest toned ancestor wins at any depth; `a13_tone_vars` sets them).
+const A13_TONE_SET: A13Set = A13Set {
+    bg: "var(--wb-a13-bg)",
+    fg: "var(--wb-a13-fg)",
+    hover: "var(--wb-a13-hover)",
+    active: "var(--wb-a13-active)",
+    link: "var(--wb-a13-link)",
+    link_hover: "var(--wb-a13-link-hover)",
+    ring: "var(--wb-a13-link)",
+};
+
+/// S9c: the attribute on a surface node (a node with children and its own solid background) whose tone differs from
+/// the surface around it: `dark` (the dark A13 values read better on it) or `light`.
+pub const TONE_ATTR: &str = "data-wb-tone";
+
+/// S9c: the tone custom properties + the rules that read them (only emitted when some node carries a tone).
+pub(crate) fn a13_tone_css(button: bool, link: bool, compile: bool) -> String {
+    if !(button || link) {
+        return String::new();
+    }
+    let mut out = format!(
+        "[{TONE_ATTR}=\"dark\"]{{--wb-a13-bg:{A13_DARK_BG};--wb-a13-fg:{A13_DARK_FG};--wb-a13-hover:{A13_DARK_HOVER};--wb-a13-active:{A13_DARK_ACTIVE};--wb-a13-link:{A13_DARK_BG};--wb-a13-link-hover:{A13_DARK_HOVER}}}\
+         [{TONE_ATTR}=\"light\"]{{--wb-a13-bg:#0369a1;--wb-a13-fg:#ffffff;--wb-a13-hover:#075985;--wb-a13-active:#0c4a6e;--wb-a13-link:#0369a1;--wb-a13-link-hover:#075985}}"
+    );
+    out.push_str(&a13_scoped_css(button, link, &[("", "", format!("[{TONE_ATTR}]"))], compile, &A13_TONE_SET));
+    out
+}
+
+/// `Some(rgb)` for a fully opaque colour only (S9c "solid"): partial alpha, transparent and tokens are not solid.
+fn solid_rgb(v: &str) -> Option<[f64; 3]> {
+    let l = v.trim().to_ascii_lowercase();
+    let opaque = match l.strip_prefix('#') {
+        Some(h) if h.len() == 4 => h.ends_with('f'),
+        Some(h) if h.len() == 8 => h.ends_with("ff"),
+        Some(_) => true,
+        None if l.starts_with("rgba(") => l.trim_end_matches(')').rsplit(|c: char| c == ',' || c == '/').next().is_some_and(|a| a.trim().parse::<f64>().is_ok_and(|a| a >= 1.0)),
+        None => true,
+    };
+    if opaque { css_colour(&l).flatten() } else { None }
+}
+
+/// S9c: which A13 tone a solid background asks for (same rule as `page_surface`).
+fn tone_of(rgb: [f64; 3]) -> bool {
+    contrast([56.0, 189.0, 248.0], rgb) > contrast([3.0, 105.0, 161.0], rgb)
+}
+
+/// S9c (FOLLOWUPS 11 (i)): the tone of every surface node that needs one, walking from the page root. `start` is the
+/// page's own surface: `Some(true)` dark, `Some(false)` light, `None` unknown (a see-through page in a darkMode auto
+/// export, dark or light with the OS). A surface whose own solid background reads better with the other tone than
+/// the surface around it gets `dark` / `light`; the same tone as around it needs nothing (so a page without dark
+/// surfaces gets no attribute at all). Gradients / images are not looked at.
+pub(crate) fn a13_tones(nodes: &HashMap<String, Node>, root: &str, start: Option<bool>) -> HashMap<String, &'static str> {
+    fn walk(nodes: &HashMap<String, Node>, id: &str, ctx: Option<bool>, out: &mut HashMap<String, &'static str>, seen: &mut HashSet<String>) {
+        let Some(n) = nodes.get(id) else { return };
+        if !seen.insert(id.to_string()) {
+            return;
+        }
+        for c in n.children() {
+            let Some(cn) = nodes.get(c) else { continue };
+            let mut here = ctx;
+            if !cn.children().is_empty() {
+                if let Some(rgb) = cn.style.background_color.as_deref().and_then(solid_rgb) {
+                    let dark = tone_of(rgb);
+                    if ctx != Some(dark) {
+                        out.insert(c.clone(), if dark { "dark" } else { "light" });
+                    }
+                    here = Some(dark);
+                }
+            }
+            walk(nodes, c, here, out, seen);
+        }
+    }
+    let mut out = HashMap::new();
+    walk(nodes, root, start, &mut out, &mut HashSet::new());
+    out
+}
+
+fn a13_scoped_css(button: bool, link: bool, scopes: &[(&str, &str, String)], compile: bool, v: &A13Set) -> String {
     let sel = |scope: &str, kind: &str, pseudo: &str| {
         if pseudo.is_empty() {
             format!(":where({scope}) .t-{kind}")
@@ -953,29 +1068,29 @@ pub(crate) fn a13_dark_css(button: bool, link: bool, scopes: &[(&str, &str, Stri
     for (open, close, scope) in scopes {
         out.push_str(open);
         if button {
-            out.push_str(&format!("{}{{background-color:{A13_DARK_BG};color:{A13_DARK_FG}}}", sel(scope, "button", "")));
+            out.push_str(&format!("{}{{background-color:{};color:{}}}", sel(scope, "button", ""), v.bg, v.fg));
         }
         if link {
-            out.push_str(&format!("{}{{color:{A13_DARK_BG}}}", sel(scope, "link", "")));
+            out.push_str(&format!("{}{{color:{}}}", sel(scope, "link", ""), v.link));
         }
         out.push_str(close);
         out.push_str("@media (hover:hover){");
         out.push_str(open);
         if button {
-            out.push_str(&format!("{}{{background-color:{A13_DARK_HOVER}}}", sel(scope, "button", ":hover")));
+            out.push_str(&format!("{}{{background-color:{}}}", sel(scope, "button", ":hover"), v.hover));
         }
         if link {
-            out.push_str(&format!("{}{{color:{A13_DARK_HOVER}}}", sel(scope, "link", ":hover")));
+            out.push_str(&format!("{}{{color:{}}}", sel(scope, "link", ":hover"), v.link_hover));
         }
         out.push_str(close);
         out.push('}');
         out.push_str(open);
         if button {
-            out.push_str(&format!("{}{{background-color:{A13_DARK_ACTIVE}}}", sel(scope, "button", ":active")));
-            out.push_str(&format!("{}{{outline-color:{A13_DARK_BG}}}", sel(scope, "button", ":focus-visible")));
+            out.push_str(&format!("{}{{background-color:{}}}", sel(scope, "button", ":active"), v.active));
+            out.push_str(&format!("{}{{outline-color:{}}}", sel(scope, "button", ":focus-visible"), v.ring));
         }
         if link {
-            out.push_str(&format!("{}{{outline-color:{A13_DARK_BG}}}", sel(scope, "link", ":focus-visible")));
+            out.push_str(&format!("{}{{outline-color:{}}}", sel(scope, "link", ":focus-visible"), v.ring));
         }
         out.push_str(close);
     }
@@ -2077,6 +2192,10 @@ struct Compiler<'a> {
     /// B0: `(class, node id)` of the node whose root element must carry `data-wb-id` (set by `node_class`,
     /// taken by the next `open` whose classes contain that class).
     pending_hook: Option<(String, String)>,
+    /// S9c: `(nN class, tone)` waiting for the node's root element (like `pending_hook`).
+    pending_tone: Option<(String, &'static str)>,
+    /// S9c: A13 tones of this page's surfaces (`a13_tones`); empty outside A13 projects.
+    tones: HashMap<String, &'static str>,
     /// B0.1 item 3: set once the page root's `data-wb-page` is written.
     page_attr_done: bool,
     /// B3.1 (§7.3): `.nN` classes that emit a text gradient — need forced-colours fallback.
@@ -2508,6 +2627,9 @@ impl<'a> Compiler<'a> {
             }
             self.pending_hook = Some((class.clone(), node.id.clone()));
         }
+        if let Some(t) = self.tones.get(&node.id) {
+            self.pending_tone = Some((class.clone(), *t));
+        }
         // B7.2 / §7.2: nodes with states carry `fx` (scopes legacy Preview press feedback in B8.3).
         if has_states {
             Some(format!("{class} fx"))
@@ -2670,6 +2792,12 @@ impl<'a> Compiler<'a> {
             self.body.push_str("=\"");
             self.body.push_str(&esc(&id));
             self.body.push('"');
+        }
+        if self.pending_tone.as_ref().is_some_and(|(c, _)| {
+            classes.iter().any(|x| x == c || x.split_whitespace().any(|p| p == c.as_str()))
+        }) {
+            let (_, t) = self.pending_tone.take().unwrap_or_default();
+            self.body.push_str(&format!(" {TONE_ATTR}=\"{t}\""));
         }
         self.body.push('>');
     }

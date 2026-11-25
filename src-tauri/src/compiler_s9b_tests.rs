@@ -147,6 +147,8 @@ const A13_DOC: &str = include_str!("fixtures/s9b/a13.json");
 const LEGACY_DOC: &str = include_str!("fixtures/s9b/legacy.json");
 /// S9b.2: darkMode auto, three pages: `day` (white, the default), `night` (`#0f172a`), `clear` (transparent).
 const A13_DARK_DOC: &str = include_str!("fixtures/s9b/a13-dark.json");
+/// S9c: white page; a dark section (`#0f172a`) holding a white card and a dark `#1e293b` box; a page-level link.
+const A13_SECTIONS_DOC: &str = include_str!("fixtures/s9b/a13-sections.json");
 const FIX_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/src/fixtures/s9b");
 
 fn fixture(src: &str) -> PageDocument {
@@ -189,7 +191,7 @@ pub(crate) fn zip_manifest(zip: &[u8]) -> String {
 #[test]
 fn s9b1_export_zip_goldens() {
     let bless = |name: &str| std::env::var("S9B_BLESS").is_ok() && name != "legacy";
-    for (name, src) in [("a13", A13_DOC), ("legacy", LEGACY_DOC), ("a13-dark", A13_DARK_DOC)] {
+    for (name, src) in [("a13", A13_DOC), ("legacy", LEGACY_DOC), ("a13-dark", A13_DARK_DOC), ("a13-sections", A13_SECTIONS_DOC)] {
         let zip = export_zip(&fixture(src));
         // darkMode auto patches index.html (theme toggle): kept so the golden build matches the zip
         let entries: &[&str] = if name == "a13-dark" {
@@ -241,7 +243,7 @@ fn s9b1_export_zip_goldens() {
 fn s9b1_write_zips_for_chromium() {
     if let Ok(dir) = std::env::var("S9B1_ZIP_OUT") {
         let opts = CompileOptions { preview: false, asset_base_url: Some("assets".into()), ..CompileOptions::default() };
-        for (name, src) in [("a13", A13_DOC), ("legacy", LEGACY_DOC), ("a13-dark", A13_DARK_DOC)] {
+        for (name, src) in [("a13", A13_DOC), ("legacy", LEGACY_DOC), ("a13-dark", A13_DARK_DOC), ("a13-sections", A13_SECTIONS_DOC)] {
             let d = fixture(src);
             std::fs::write(format!("{dir}/{name}.zip"), export_zip(&d)).unwrap();
             // the compile() renders too, so a mutated compile() is judged in Chromium as well
@@ -263,7 +265,17 @@ fn s9b1_write_zips_for_chromium() {
 fn s9b1_legacy_export_is_byte_identical_to_a291af5() {
     let zip = export_zip(&fixture(LEGACY_DOC));
     let want = std::fs::read_to_string(format!("{FIX_DIR}/legacy.a291af5.manifest")).unwrap();
-    assert_eq!(zip_manifest(&zip), want);
+    // S9c: the shared template gained `data-wb-tone` (render-node.tsx, site-types.ts); every zip carries the template,
+    // so those two entries (and so the whole-zip hash) follow it. Every other entry, the generated files included,
+    // is byte-identical to a291af5 / 6a0c598, and the two template entries are exactly the template files.
+    let template = ["src/lib/render-node.tsx", "src/lib/site-types.ts", "<zip>"];
+    let keep = |m: &str| m.lines().filter(|l| !template.iter().any(|t| l.ends_with(&format!("  {t}")))).map(String::from).collect::<Vec<_>>();
+    assert_eq!(keep(&zip_manifest(&zip)), keep(&want));
+    assert_eq!(zip_manifest(&zip).lines().count(), want.lines().count());
+    for t in &template[..2] {
+        let on_disk = std::fs::read_to_string(format!("{}/../export-templates/vite-react/{t}", env!("CARGO_MANIFEST_DIR"))).unwrap();
+        assert_eq!(zip_entry(&zip, t), on_disk);
+    }
     assert_eq!(zip_entry(&zip, "src/styles/kinds.css"), "\n");
 }
 
@@ -434,4 +446,90 @@ fn s9b2_compile_dark_rules_follow_the_page() {
     v["nodes"]["root"]["style"]["backgroundColor"] = serde_json::json!("#0f172a");
     let legacy_dark = compile(&parse_document(&v).unwrap(), &opts).unwrap();
     assert!(!legacy_dark.contains("#38bdf8"));
+}
+
+/* ---------------- S9c: the nearest solid surface decides the A13 tone (FOLLOWUPS 11 (i)) ---------------- */
+
+#[test]
+fn s9c_tones_follow_the_nearest_solid_surface() {
+    let d = fixture(A13_SECTIONS_DOC);
+    let tones = crate::compiler::a13_tones(&d.nodes, &d.root, Some(false));
+    let mut got: Vec<_> = tones.iter().map(|(k, v)| (k.as_str(), *v)).collect();
+    got.sort();
+    // dark section → dark; white card inside → light; #1e293b box inside the dark section: same tone, no attribute
+    assert_eq!(got, vec![("card", "light"), ("dark", "dark")]);
+    // on a dark page the section needs nothing and the card flips to light
+    let on_dark = crate::compiler::a13_tones(&d.nodes, &d.root, Some(true));
+    assert_eq!(on_dark.get("dark"), None);
+    assert_eq!(on_dark.get("card"), Some(&"light"));
+    // unknown start (see-through page, darkMode auto): both get one
+    let unknown = crate::compiler::a13_tones(&d.nodes, &d.root, None);
+    assert_eq!((unknown.get("dark"), unknown.get("card")), (Some(&"dark"), Some(&"light")));
+    // not solid → no tone: partial alpha, transparent, a token; leaves (no children) never get one
+    for bg in ["rgba(15,23,42,0.5)", "#0f172a80", "transparent", "var(--background)"] {
+        let mut v: serde_json::Value = serde_json::from_str(A13_SECTIONS_DOC).unwrap();
+        v["nodes"]["dark"]["style"]["backgroundColor"] = serde_json::json!(bg);
+        let d2 = parse_document(&v).unwrap();
+        let t = crate::compiler::a13_tones(&d2.nodes, &d2.root, Some(false));
+        assert_eq!(t.get("dark"), None, "{bg}");
+        assert_eq!(t.get("card"), None, "{bg}: the card is white on white");
+    }
+}
+
+#[test]
+fn s9c_compile_marks_toned_surfaces_and_scopes_the_values() {
+    let html = compile(&fixture(A13_SECTIONS_DOC), &CompileOptions::default()).unwrap();
+    assert_eq!(html.matches(r#" data-wb-tone="dark">"#).count(), 1);
+    assert_eq!(html.matches(r#" data-wb-tone="light">"#).count(), 1);
+    for rule in [
+        r#"[data-wb-tone="dark"]{--wb-a13-bg:#38bdf8;--wb-a13-fg:#0f172a;--wb-a13-hover:#7dd3fc;--wb-a13-active:#bae6fd;--wb-a13-link:#38bdf8;--wb-a13-link-hover:#7dd3fc}"#,
+        r#"[data-wb-tone="light"]{--wb-a13-bg:#0369a1;--wb-a13-fg:#ffffff;--wb-a13-hover:#075985;--wb-a13-active:#0c4a6e;--wb-a13-link:#0369a1;--wb-a13-link-hover:#075985}"#,
+        ":where([data-wb-tone]) .t-link{color:var(--wb-a13-link)}",
+        "@media (hover:hover){:where([data-wb-tone] .t-button):hover{background-color:var(--wb-a13-hover)}:where([data-wb-tone] .t-link):hover{color:var(--wb-a13-link-hover)}}",
+        ":where([data-wb-tone] .t-button):active{background-color:var(--wb-a13-active)}",
+        ":where([data-wb-tone] .t-link):focus-visible{outline-color:var(--wb-a13-link)}",
+    ] {
+        assert!(html.contains(rule), "lacks {rule}");
+    }
+    // own colours still win: the tone rules come before the node rules
+    assert!(html.find(":where([data-wb-tone]) .t-button{").unwrap() < html.find("{background-color:#dc2626").unwrap());
+    // a page without toned surfaces: nothing (a13.json compile is pinned by its golden)
+    assert!(!compile(&fixture(A13_DOC), &CompileOptions::default()).unwrap().contains("data-wb-tone"));
+    // legacy: the same dark section adds nothing
+    let mut v: serde_json::Value = serde_json::from_str(A13_SECTIONS_DOC).unwrap();
+    v["meta"].as_object_mut().unwrap().remove("defaultColors");
+    let legacy = parse_document(&v).unwrap();
+    let lh = compile(&legacy, &CompileOptions::default()).unwrap();
+    assert!(!lh.contains("data-wb-tone") && !lh.contains("--wb-a13"));
+    let lz = export_zip(&legacy);
+    assert!(!zip_entry(&lz, "src/data/site.json").contains("a13Tone"));
+    assert_eq!(zip_entry(&lz, "src/styles/kinds.css"), "\n");
+}
+
+#[test]
+fn s9c_export_carries_tones_to_the_template_and_preview() {
+    let d = fixture(A13_SECTIONS_DOC);
+    let zip = export_zip(&d);
+    let site: serde_json::Value = serde_json::from_str(&zip_entry(&zip, "src/data/site.json")).unwrap();
+    for nodes in [&site["nodes"], &site["pages"][0]["nodes"]] {
+        assert_eq!(nodes["dark"]["a13Tone"], "dark");
+        assert_eq!(nodes["card"]["a13Tone"], "light");
+        assert!(nodes["inner"].get("a13Tone").is_none() && nodes["root"].get("a13Tone").is_none());
+    }
+    let kinds = zip_entry(&zip, "src/styles/kinds.css");
+    assert!(kinds.contains(r#"[data-wb-tone="dark"]{--wb-a13-bg:#38bdf8"#));
+    assert!(kinds.contains("@media (hover:hover){:where([data-wb-tone]) .t-button:hover{background-color:var(--wb-a13-hover)}:where([data-wb-tone]) .t-link:hover{color:var(--wb-a13-link-hover)}}"));
+    assert!(kinds.contains(":where([data-wb-tone]) .t-button:focus-visible{outline-color:var(--wb-a13-link)}"));
+    // the template renders the attribute (and the Tier 1 runtime is built from it)
+    let rn = zip_entry(&zip, "src/lib/render-node.tsx");
+    assert!(rn.contains(r#"extra["data-wb-tone"] = node.a13Tone"#));
+    // Preview: Tier 1 bundle and Tier 2 tree carry the same files
+    let bundle = crate::export::build_preview_bundle(&d, &CompileOptions::default(), Default::default()).unwrap();
+    assert_eq!(bundle.kinds_css, kinds);
+    let tree = std::env::temp_dir().join(format!("s9c-tier2-{}", std::process::id()));
+    crate::export::write_export_tree(&tree, &d, &CompileOptions::default(), &[]).unwrap();
+    let written = (std::fs::read_to_string(tree.join("src/styles/kinds.css")), std::fs::read_to_string(tree.join("src/data/site.json")));
+    std::fs::remove_dir_all(&tree).unwrap();
+    assert_eq!(written.0.unwrap(), kinds);
+    assert_eq!(written.1.unwrap(), zip_entry(&zip, "src/data/site.json"));
 }

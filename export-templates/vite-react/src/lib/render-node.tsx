@@ -183,6 +183,8 @@ export function RenderNode({ id, ctx, inRow }: { id: string; ctx: Ctx; inRow?: b
     if (!inPreview()) extra[NODE_ID_ATTR] = id;
   }
   if (id === ctx.pageRoot) extra[PAGE_ATTR] = ctx.pageId ?? id;
+  // S9c: a surface whose tone differs from around it (the kinds.css A13 rules read the nearest one)
+  if (node.a13Tone === "dark" || node.a13Tone === "light") extra["data-wb-tone"] = node.a13Tone;
   const fams = overriddenFamilies(node.styleBreakpoints);
   for (const f of fx.families) fams.add(f);
   if (fams.size > 0 || fx.hook) {

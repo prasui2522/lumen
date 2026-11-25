@@ -116,6 +116,8 @@ export type SiteNode = {
   props: Record<string, unknown> & { type: string };
   style?: StyleProps;
   styleBreakpoints?: Record<string, StyleProps>;
+  /** S9c: A13 projects only — this surface's tone (`data-wb-tone`, set by the export's generator). */
+  a13Tone?: "dark" | "light";
   states?: {
     hover?: StyleProps;
     active?: StyleProps;

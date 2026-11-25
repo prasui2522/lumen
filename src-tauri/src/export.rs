@@ -165,6 +165,37 @@ pub fn export_folder_for(written: &Path) -> Result<PathBuf, String> {
     Ok(dir)
 }
 
+/// S9c: the A13 tones of one exported page's surfaces (empty outside A13 projects). A see-through page in a
+/// darkMode auto export starts unknown (its body follows the OS), elsewhere light.
+fn page_tones(doc: &PageDocument, page: &ProjectPage) -> HashMap<String, &'static str> {
+    use crate::compiler::{a13_tones, page_surface, PageSurface};
+    let Some(root) = page.nodes.get(&page.root).filter(|_| doc.meta.a13_colors()) else { return HashMap::new() };
+    let start = match page_surface(root) {
+        PageSurface::Dark => Some(true),
+        PageSurface::SeeThrough if dark_mode_auto(doc) => None,
+        _ => Some(false),
+    };
+    a13_tones(&page.nodes, &page.root, start)
+}
+
+/// S9c: `a13Tone` on the site.json nodes that carry `data-wb-tone` (the template renders it; nothing is added for a
+/// page without toned surfaces, so its site.json is unchanged).
+fn add_a13_tones(doc: &PageDocument, pages: &[ProjectPage], nodes: &mut Value, page_values: &mut Value) {
+    for (i, page) in pages.iter().enumerate() {
+        let tones = page_tones(doc, page);
+        for (id, t) in &tones {
+            if let Some(n) = page_values.get_mut(i).and_then(|p| p.get_mut("nodes")).and_then(|ns| ns.get_mut(id)).and_then(Value::as_object_mut) {
+                n.insert("a13Tone".into(), json!(t));
+            }
+            if i == 0 {
+                if let Some(n) = nodes.get_mut(id).and_then(Value::as_object_mut) {
+                    n.insert("a13Tone".into(), json!(t));
+                }
+            }
+        }
+    }
+}
+
 fn dark_mode_auto(doc: &PageDocument) -> bool {
     matches!(doc.meta.dark_mode.as_deref(), Some("auto"))
 }
@@ -534,14 +565,11 @@ pub fn build_site_json_with_db(
     // root/nodes as the first page for single-page consumers.
     let home = &pages[0];
     root.insert("root".into(), json!(&home.root));
-    root.insert(
-        "nodes".into(),
-        serde_json::to_value(&home.nodes).map_err(|e| format!("serialize nodes: {e}"))?,
-    );
-    root.insert(
-        "pages".into(),
-        serde_json::to_value(&pages).map_err(|e| format!("serialize pages: {e}"))?,
-    );
+    let mut home_nodes = serde_json::to_value(&home.nodes).map_err(|e| format!("serialize nodes: {e}"))?;
+    let mut page_values = serde_json::to_value(&pages).map_err(|e| format!("serialize pages: {e}"))?;
+    add_a13_tones(doc, &pages, &mut home_nodes, &mut page_values);
+    root.insert("nodes".into(), home_nodes);
+    root.insert("pages".into(), page_values);
     let files = asset_files_map(asset_exts);
     if !files.is_empty() {
         root.insert("assetFiles".into(), Value::Object(files));
@@ -669,6 +697,10 @@ pub fn build_kinds_css(doc: &PageDocument, opts: &CompileOptions) -> Result<Stri
                     _ => Vec::new(),
                 };
                 css.push_str(&a13_dark_css(button, link, &scopes, false));
+            }
+            // S9c: toned surfaces on any page (after the page blocks: the nearest surface wins)
+            if pages.iter().any(|p| !page_tones(doc, p).is_empty()) {
+                css.push_str(&crate::compiler::a13_tone_css(button, link, false));
             }
         }
         css
