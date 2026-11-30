@@ -1,4 +1,12 @@
-import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
+import {
+  memo,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import {
   AlignJustify,
   AppWindow,
@@ -196,8 +204,8 @@ function refocusLayers(e: Event) {
 }
 
 /**
- * Rendered as a child of ContextMenuContent, which mounts children only while
- * open — so rows pay nothing (no store subscription, no can* checks) when closed.
+ * Rendered as a child of the shared ContextMenuContent, which mounts children only
+ * while open — so the list pays nothing (no store subscription, no can* checks) when closed.
  */
 function LayerMenuItems({ id }: { id: string }) {
   const doc = useProjectsStore((s) => s.openDocument);
@@ -246,15 +254,98 @@ function LayerMenuItems({ id }: { id: string }) {
   );
 }
 
+type LayerRowProps = {
+  id: string;
+  type: NodeType;
+  label: string;
+  depth: number;
+  locked: boolean;
+  selected: boolean;
+  /** Roving tabindex entry (the one Tab stop). */
+  entry: boolean;
+  /** The shared context menu is open for this row. */
+  menuOpen: boolean;
+};
+
+/**
+ * S14: one memoised row. Props are primitives only (no callbacks, no objects), so a row re-renders only when its
+ * own node's label/type/depth/lock, its selection, entry or menu state changes — or the UI locale (hooks below).
+ * Click / context menu / keys are delegated to the list. The markup is byte-identical to the pre-S14 row, which
+ * got `select-none`, `data-state`, `data-slot` and `-webkit-touch-callout` from its own Radix ContextMenuTrigger.
+ */
+const LayerRow = memo(function LayerRow({ id, type, label, depth, locked, selected, entry, menuOpen }: LayerRowProps) {
+  const showLabel = useDisplayLayerLabel();
+  const kindOf = useKindLabel();
+  const p = usePhrase();
+  const Icon = ICONS[type] ?? Square;
+  // FOLLOWUPS item 1 (S8): a locked row dims its CONTENT only. Opacity on the row itself also dimmed
+  // its focus ring (~2.37:1); the ring and the selected bar stay at full strength.
+  const dim = locked ? "opacity-60" : undefined;
+  return (
+    <button
+      type="button"
+      data-layer-row
+      data-layer-id={id}
+      role="option"
+      aria-selected={selected}
+      tabIndex={entry ? 0 : -1}
+      data-locked={locked || undefined}
+      className={
+        "select-none " +
+        cn(
+          "relative flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] outline-none hover:bg-sidebar-accent/60 focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-ring",
+          selected &&
+            "bg-sidebar-accent text-sidebar-accent-foreground shadow-[inset_2px_0_0_var(--sidebar-primary)] hover:bg-sidebar-accent",
+        )
+      }
+      title={kindOf(type)}
+      data-state={menuOpen ? "open" : "closed"}
+      data-slot="context-menu-trigger"
+      style={{ WebkitTouchCallout: "none", paddingLeft: 8 + depth * INDENT }}
+    >
+      {depth > 0 ? (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-y-0"
+          style={{ left: 15, width: depth * INDENT, backgroundImage: GUIDE }}
+        />
+      ) : null}
+      <Icon className={cn("size-3.5 shrink-0 text-muted-foreground", dim)} />
+      <span className={cn("truncate", dim)}>{showLabel(label, type)}</span>
+      {locked ? (
+        <>
+          <Lock aria-hidden className={cn("ml-auto size-3 shrink-0 text-muted-foreground", dim)} />
+          <span className="sr-only">{p("(ล็อก)")}</span>
+        </>
+      ) : null}
+    </button>
+  );
+});
+
+/** Touch / pen long-press that opens the row menu (Radix's per-row trigger used 700 ms too). */
+const LONG_PRESS_MS = 700;
+/** Finger travel that turns a long-press into a scroll / drag (cancels it). */
+const LONG_PRESS_SLOP_PX = 8;
+/** A native long-press `contextmenu` arriving this soon after our long-press opened the menu is the same gesture. */
+const LONG_PRESS_DEDUPE_MS = 1000;
+
+/** The layer row element an event came from (delegation), or null for the list's empty area / Empty block. */
+function rowOf(target: EventTarget | null): HTMLElement | null {
+  return target instanceof Element ? target.closest<HTMLElement>("[data-layer-row]") : null;
+}
+
 export function LayersPanel() {
   const openDocument = useProjectsStore((s) => s.openDocument);
   const selectedNodeId = useEditorStore((s) => s.selectedNodeId);
   const focusLayerId = useEditorStore((s) => s.focusLayerId);
   const setSelectedNodeId = useEditorStore((s) => s.setSelectedNodeId);
-  const showLabel = useDisplayLayerLabel();
-  const kindOf = useKindLabel();
   const t = useT();
   const p = usePhrase();
+  // S14: ONE context menu for the whole list (was one Radix ContextMenu per row). `menuId` = the row it was
+  // opened for (kept after close so the closing animation still shows that row's items).
+  const [menuId, setMenuId] = useState<string | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuTriggerRef = useRef<HTMLSpanElement>(null);
 
   const rows = openDocument ? flattenLayers(openDocument) : [];
   // A saved page always has the page row, so an empty `rows` list never happens.
@@ -293,6 +384,13 @@ export function LayersPanel() {
    * sibling navigation is unchanged when focus is on the canvas.
    */
   const onListKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    // Menu key / Shift+F10 on a row → open at the row (not every platform fires contextmenu).
+    const menuRow = rowOf(e.target);
+    if (menuRow && (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10"))) {
+      e.preventDefault();
+      openAtRow(menuRow);
+      return;
+    }
     if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
     const t = e.target as HTMLElement;
     if (t.dataset.layerRow === undefined || !openDocument) return;
@@ -323,25 +421,79 @@ export function LayersPanel() {
     );
   };
 
-  /** Menu key / Shift+F10 → open at the row (not every platform fires contextmenu). */
-  const onRowKeyDown = (e: ReactKeyboardEvent<HTMLButtonElement>) => {
-    if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
-      e.preventDefault();
-      openAtRow(e.currentTarget);
-    }
+  const onListClick = (e: ReactMouseEvent<HTMLDivElement>) => {
+    const id = rowOf(e.target)?.dataset.layerId;
+    if (id) setSelectedNodeId(id);
   };
 
-  const onRowContextMenu = (e: ReactMouseEvent<HTMLButtonElement>, id: string) => {
+  /**
+   * Open the shared menu for `row`: select it first, then send the shared (hidden) trigger a contextmenu event at
+   * (x, y) — or at the row when that point is outside it ((0,0) from some keyboards). Radix anchors the menu at the
+   * point of the contextmenu event its trigger receives.
+   */
+  const openMenuFor = (row: HTMLElement, x: number, y: number) => {
+    const id = row.dataset.layerId;
+    if (!id) return;
     setSelectedNodeId(id); // right-click selects first
-    // Menu key / Shift+F10 can report (0,0) or a point outside the row; Radix
-    // anchors the menu at the event point, so re-dispatch at the row instead.
-    const r = e.currentTarget.getBoundingClientRect();
-    const inside =
-      e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-    if (!inside) {
-      e.preventDefault(); // skips Radix's handler for this event + native menu
-      openAtRow(e.currentTarget);
-    }
+    const r = row.getBoundingClientRect();
+    const inside = x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    setMenuId(id);
+    menuTriggerRef.current?.dispatchEvent(
+      new MouseEvent("contextmenu", {
+        bubbles: true,
+        cancelable: true,
+        clientX: inside ? x : r.left + 24,
+        clientY: inside ? y : r.bottom - 2,
+      }),
+    );
+  };
+
+  // S14.1: ONE delegated touch / pen long-press for the list (was Radix's timer on every row's trigger).
+  const longPress = useRef<{ timer: number; x: number; y: number } | null>(null);
+  /** When our long-press last opened the menu (dedupes the platform's own long-press contextmenu). */
+  const longPressOpenedAt = useRef(0);
+  const cancelLongPress = () => {
+    if (longPress.current) window.clearTimeout(longPress.current.timer);
+    longPress.current = null;
+  };
+  useEffect(() => cancelLongPress, []);
+
+  const onListPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    cancelLongPress();
+    if (e.pointerType === "mouse") return; // mouse uses right-click
+    const row = rowOf(e.target);
+    if (!row) return;
+    const { clientX: x, clientY: y } = e;
+    longPress.current = {
+      x,
+      y,
+      timer: window.setTimeout(() => {
+        longPress.current = null;
+        if (!row.isConnected) return;
+        longPressOpenedAt.current = Date.now();
+        openMenuFor(row, x, y);
+      }, LONG_PRESS_MS),
+    };
+  };
+  const onListPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const lp = longPress.current;
+    if (lp && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > LONG_PRESS_SLOP_PX) cancelLongPress();
+  };
+
+  /**
+   * Right-click, a re-dispatched Menu key / Shift+F10, or the platform's own long-press contextmenu on a row opens
+   * the shared menu for it. A pending long-press is dropped (the native event wins), and a native long-press event
+   * right after ours opened the menu is swallowed, so one gesture never opens it twice. The empty area is left alone
+   * (native default, as before S14).
+   */
+  const onListContextMenu = (e: ReactMouseEvent<HTMLDivElement>) => {
+    const row = rowOf(e.target);
+    if (!row?.dataset.layerId) return;
+    e.preventDefault(); // no native menu (Radix's per-row trigger did the same)
+    const pending = longPress.current !== null;
+    cancelLongPress();
+    if (!pending && Date.now() - longPressOpenedAt.current < LONG_PRESS_DEDUPE_MS) return;
+    openMenuFor(row, e.clientX, e.clientY);
   };
 
   return (
@@ -356,61 +508,30 @@ export function LayersPanel() {
         data-kbd-scope="layers"
         tabIndex={-1}
         onKeyDown={onListKeyDown}
+        onClick={onListClick}
+        onContextMenu={onListContextMenu}
+        onPointerDown={onListPointerDown}
+        onPointerMove={onListPointerMove}
+        onPointerUp={cancelLongPress}
+        onPointerCancel={cancelLongPress}
+        onScroll={cancelLongPress}
         role="listbox"
         aria-label={t("layers")}
         className="scrollbar-thin min-h-32 flex-1 overflow-auto px-2 pb-2 outline-none"
       >
-        {rows.map((row) => {
-            const Icon = ICONS[row.type] ?? Square;
-            const selected = selectedNodeId === row.id;
-            // FOLLOWUPS item 1 (S8): a locked row dims its CONTENT only. Opacity on the row itself also dimmed
-            // its focus ring (~2.37:1); the ring and the selected bar stay at full strength.
-            const dim = row.locked ? "opacity-60" : undefined;
-            return (
-              <ContextMenu key={row.id}>
-                <ContextMenuTrigger asChild>
-                  <button
-                    type="button"
-                    data-layer-row
-                    data-layer-id={row.id}
-                    role="option"
-                    aria-selected={selected}
-                    tabIndex={row.id === entryId ? 0 : -1}
-                    data-locked={row.locked || undefined}
-                    className={cn(
-                      "relative flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] outline-none hover:bg-sidebar-accent/60 focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-ring",
-                      selected &&
-                        "bg-sidebar-accent text-sidebar-accent-foreground shadow-[inset_2px_0_0_var(--sidebar-primary)] hover:bg-sidebar-accent",
-                    )}
-                    style={{ paddingLeft: 8 + row.depth * INDENT }}
-                    title={kindOf(row.type)}
-                    onClick={() => setSelectedNodeId(row.id)}
-                    onContextMenu={(e) => onRowContextMenu(e, row.id)}
-                    onKeyDown={onRowKeyDown}
-                  >
-                    {row.depth > 0 ? (
-                      <span
-                        aria-hidden
-                        className="pointer-events-none absolute inset-y-0"
-                        style={{ left: 15, width: row.depth * INDENT, backgroundImage: GUIDE }}
-                      />
-                    ) : null}
-                    <Icon className={cn("size-3.5 shrink-0 text-muted-foreground", dim)} />
-                    <span className={cn("truncate", dim)}>{showLabel(row.label, row.type)}</span>
-                    {row.locked ? (
-                      <>
-                        <Lock aria-hidden className={cn("ml-auto size-3 shrink-0 text-muted-foreground", dim)} />
-                        <span className="sr-only">{p("(ล็อก)")}</span>
-                      </>
-                    ) : null}
-                  </button>
-                </ContextMenuTrigger>
-                <ContextMenuContent className="min-w-44" onCloseAutoFocus={refocusLayers}>
-                  <LayerMenuItems id={row.id} />
-                </ContextMenuContent>
-              </ContextMenu>
-            );
-          })}
+        {rows.map((row) => (
+          <LayerRow
+            key={row.id}
+            id={row.id}
+            type={row.type}
+            label={row.label}
+            depth={row.depth}
+            locked={row.locked}
+            selected={selectedNodeId === row.id}
+            entry={row.id === entryId}
+            menuOpen={menuOpen && menuId === row.id}
+          />
+        ))}
         {!pageHasChildren ? (
           <Empty className="gap-2 p-3">
             <EmptyHeader>
@@ -432,6 +553,13 @@ export function LayersPanel() {
           </Empty>
         ) : null}
       </div>
+      <ContextMenu onOpenChange={setMenuOpen}>
+        {/* Shared, hidden trigger: only receives the contextmenu events dispatched by openMenuFor. */}
+        <ContextMenuTrigger ref={menuTriggerRef} hidden aria-hidden />
+        <ContextMenuContent className="min-w-44" onCloseAutoFocus={refocusLayers}>
+          {menuId ? <LayerMenuItems id={menuId} /> : null}
+        </ContextMenuContent>
+      </ContextMenu>
     </aside>
   );
 }
