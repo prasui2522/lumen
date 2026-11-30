@@ -4,9 +4,11 @@
 // right-click / Shift+F10 / ContextMenu key open the menu for the right row, actions hit the right node, Esc closes,
 // focus returns to the row, arrow keys, rename, reorder, lock, selection sync with the canvas, and rows re-render
 // when (and only when) their own node changes. S14.1: the touch / pen long-press (700 ms, one delegated handler) with
-// synthetic pointer events, and a Designer check that the menu always acts on the row that opened it. The golden was captured from the pre-S14 panel; regenerate it only
+// synthetic pointer events, and a Designer check that the menu always acts on the row that opened it. S14.2: each test
+// is isolated (epoch guard + afterEach page reset, browser restart after a failure), see live() below. The golden was captured from the pre-S14 panel; regenerate it only
 // for an intended row/menu markup change.
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { CHROME, bootBrowser, click, closeBrowser, openPage, press, rectOf, sleep, type Browser, type Rect } from "@/lib/cdp-kit.test";
@@ -19,16 +21,57 @@ const GOLDEN = JSON.parse(readFileSync(join(import.meta.dir, "s14-layers-golden.
 const RENDER_HOOK = `window.__s14r={on:false,ids:[]};window.__REACT_DEVTOOLS_GLOBAL_HOOK__={supportsFiber:true,isDisabled:false,renderers:new Map(),inject(r){this.renderers.set(this.renderers.size+1,r);return this.renderers.size},checkDCE(){},onScheduleFiberRoot(){},onCommitFiberUnmount(){},onPostCommitFiberRoot(){},onCommitFiberRoot(id,root){if(!window.__s14r.on)return;const walk=(f)=>{for(;f;f=f.sibling){const p=f.memoizedProps;if(typeof f.type==="string"&&p&&p["data-layer-row"]===true){const c=f.return;if(c&&(c.alternate===null||c.memoizedProps!==c.alternate.memoizedProps))window.__s14r.ids.push(p["data-layer-id"]);}else walk(f.child);}};walk(root.current.child);}};`;
 
 let b: Browser | null = null;
+let css = "";
+async function boot() {
+  b = await bootBrowser(S14_ENTRY, S14_BODY, css);
+  if (b.bundleError) throw new Error(b.bundleError);
+}
 beforeAll(async () => {
   if (!CHROME) return;
-  b = await bootBrowser(S14_ENTRY, S14_BODY, await s14Css());
-  if (b.bundleError) throw new Error(b.bundleError);
+  css = await s14Css();
+  await boot();
 }, 120000);
 afterAll(() => closeBrowser(b));
 
-const cdp = () => b!.cdp;
+/**
+ * S14.2 isolation. A failed test (an assertion, or bun's per-test timeout, after which bun does NOT stop the test's
+ * async chain) must not leak into the next one. Each test body runs under its own epoch (AsyncLocalStorage); the
+ * browser is reachable only through live(), which throws for a stale epoch, so a timed-out chain dies at its next
+ * step instead of driving the next test's page. afterEach then resets: after a pass, the page is navigated to
+ * about:blank (unmounts both React roots, drops the stores, portals / menus, timers and focus with the document);
+ * after a failure, the whole browser is restarted, since a wedged CDP session or held input cannot be trusted.
+ */
+const als = new AsyncLocalStorage<number>();
+let epoch = 0;
+let passed = true;
+function live(): Browser {
+  const mine = als.getStore();
+  if (mine !== undefined && mine !== epoch) throw new Error("S14 stale test continuation (it failed or timed out earlier)");
+  return b!;
+}
+const iso = (fn: () => Promise<void>) => async () => {
+  const mine = ++epoch;
+  passed = false;
+  await als.run(mine, fn);
+  passed = true;
+};
+const withTimeout = <T>(p: Promise<T>, ms: number) =>
+  Promise.race([p, new Promise<never>((_, rej) => setTimeout(() => rej(new Error("reset timed out")), ms))]);
+afterEach(async () => {
+  epoch++; // invalidate the finished (or abandoned) test's chain
+  if (!CHROME || !b) return;
+  if (passed) {
+    const ok = await withTimeout(b.cdp.send("Page.navigate", { url: "about:blank" }), 5000).then(() => true, () => false);
+    if (ok) return;
+  }
+  passed = true;
+  await withTimeout(closeBrowser(b), 10000).catch(() => {});
+  await boot();
+}, 120000);
+
+const cdp = () => live().cdp;
 async function open(loc: "en" | "th" = "en", select: string | null = "t1") {
-  await openPage(b!, s14Doc(), `try{localStorage.setItem("wb.locale","${loc}")}catch{};window.__SELECT=${JSON.stringify(select)};${RENDER_HOOK}`);
+  await openPage(live(), s14Doc(), `try{localStorage.setItem("wb.locale","${loc}")}catch{};window.__SELECT=${JSON.stringify(select)};${RENDER_HOOK}`);
 }
 /** Poll a page condition (robust under load instead of fixed sleeps); resolves false on timeout. */
 async function until(js: string, ms = 3000): Promise<boolean> {
@@ -98,7 +141,7 @@ test("reports which browser the S14 tests used", () => {
 });
 
 describe.skipIf(!CHROME)("S14 Layers: shared context menu + memoised rows, parity with 51925e3", () => {
-  test("markup is byte-identical to the pre-S14 panel: list (EN/TH), list with the menu open, the menu (a11y roles/aria unchanged)", async () => {
+  test("markup is byte-identical to the pre-S14 panel: list (EN/TH), list with the menu open, the menu (a11y roles/aria unchanged)", iso(async () => {
     for (const loc of ["en", "th"] as const) {
       await open(loc, "t1");
       expect(await listHtml()).toBe(GOLDEN[`${loc}-list`]);
@@ -106,16 +149,16 @@ describe.skipIf(!CHROME)("S14 Layers: shared context menu + memoised rows, parit
       expect(await listHtml()).toBe(GOLDEN[`${loc}-list-open`]);
       expect(await cdp().eval<string>(`document.querySelector('[role="menu"]').outerHTML`)).toBe(GOLDEN[`${loc}-menu`]);
     }
-  }, 60000);
+  }), 60000);
 
-  test("one shared menu: a single hidden aria-hidden trigger outside the listbox; the listbox holds only option rows", async () => {
+  test("one shared menu: a single hidden aria-hidden trigger outside the listbox; the listbox holds only option rows", iso(async () => {
     await open();
     const s = await cdp().eval<{ triggers: number; hidden: boolean; inList: boolean; nonOptions: number }>(`(()=>{const l=document.querySelector('[data-kbd-scope="layers"]');const t=[...l.closest('aside').querySelectorAll('[data-slot="context-menu-trigger"]:not([data-layer-row]):not([role="option"])')];
       return {triggers:t.length,hidden:!!t[0]&&t[0].hidden&&t[0].getAttribute('aria-hidden')==="true"&&t[0].getClientRects().length===0,inList:!!t[0]&&l.contains(t[0]),nonOptions:[...l.children].filter(c=>c.getAttribute('role')!=="option").length}})()`);
     expect(s).toEqual({ triggers: 1, hidden: true, inList: false, nonOptions: 0 });
-  });
+  }));
 
-  test("right-click (on the label) selects the row and opens ITS menu at the pointer; only that row is data-state=open", async () => {
+  test("right-click (on the label) selects the row and opens ITS menu at the pointer; only that row is data-state=open", iso(async () => {
     await open("en", null);
     const r = await rightClickRow("t1", 80);
     const m = await menu();
@@ -126,9 +169,9 @@ describe.skipIf(!CHROME)("S14 Layers: shared context menu + memoised rows, parit
     expect(m.items.every((i) => !i.disabled)).toBe(true); // t1 is the middle child: every action allowed
     expect(Math.abs(m.rect!.x - (r.x + 80))).toBeLessThanOrEqual(4);
     expect(Math.abs(m.rect!.y - (r.y + r.h / 2))).toBeLessThanOrEqual(4);
-  });
+  }));
 
-  test("right-click another row while the menu is open: the menu is now for that row (heading first child: Move up disabled)", async () => {
+  test("right-click another row while the menu is open: the menu is now for that row (heading first child: Move up disabled)", iso(async () => {
     await open();
     await rightClickRow("t1");
     await rightClickRow("h1");
@@ -138,9 +181,9 @@ describe.skipIf(!CHROME)("S14 Layers: shared context menu + memoised rows, parit
     expect(m.openRows).toEqual(["h1"]);
     expect(m.items.find((i) => i.text === "Move up")!.disabled).toBe(true);
     expect(m.items.find((i) => i.text === "Move down")!.disabled).toBe(false);
-  });
+  }));
 
-  test("Shift+F10 and the ContextMenu key open the menu for the focused row, anchored at the row; Esc closes and focus returns to the row", async () => {
+  test("Shift+F10 and the ContextMenu key open the menu for the focused row, anchored at the row; Esc closes and focus returns to the row", iso(async () => {
     await open();
     const r = await rectOf(cdp(), row("h1"));
     await click(cdp(), r.x + 60, r.y + r.h / 2);
@@ -174,9 +217,9 @@ describe.skipIf(!CHROME)("S14 Layers: shared context menu + memoised rows, parit
     await sleep(150);
     expect((await menu()).open).toBe(false);
     expect((await st()).active).toBe("t1");
-  });
+  }));
 
-  test("menu actions hit the right node: Move up, Lock / Unlock, Edit text (rename flow), Delete; focus returns to the layers", async () => {
+  test("menu actions hit the right node: Move up, Lock / Unlock, Edit text (rename flow), Delete; focus returns to the layers", iso(async () => {
     await open();
     await rightClickRow("b1");
     await pick("Move up");
@@ -207,9 +250,9 @@ describe.skipIf(!CHROME)("S14 Layers: shared context menu + memoised rows, parit
     expect(s.rows).not.toContain("h1");
     expect(s.sel).not.toBeNull();
     expect(s.active).toBe(s.sel);
-  });
+  }));
 
-  test("arrow keys: ↑/↓/Home/End move focus + selection, ← goes to the parent", async () => {
+  test("arrow keys: ↑/↓/Home/End move focus + selection, ← goes to the parent", iso(async () => {
     await open("en", "root");
     const r = await rectOf(cdp(), row("root"));
     await click(cdp(), r.x + 60, r.y + r.h / 2);
@@ -223,9 +266,9 @@ describe.skipIf(!CHROME)("S14 Layers: shared context menu + memoised rows, parit
       const s = await st();
       expect([k, s.sel, s.active]).toEqual([k, want, want]);
     }
-  });
+  }));
 
-  test("selection sync with the canvas: a canvas click selects the row (aria-selected + the Tab stop), a row click selects on the canvas", async () => {
+  test("selection sync with the canvas: a canvas click selects the row (aria-selected + the Tab stop), a row click selects on the canvas", iso(async () => {
     await open("en", null);
     const n = await rectOf(cdp(), `[data-node-id="t2"]`);
     await click(cdp(), n.x + 5, n.y + n.h / 2);
@@ -237,9 +280,9 @@ describe.skipIf(!CHROME)("S14 Layers: shared context menu + memoised rows, parit
     await sleep(120);
     expect((await st()).sel).toBe("b1");
     expect(await cdp().eval<string | null>(`document.querySelector('${row("b1")}').getAttribute('aria-selected')`)).toBe("true");
-  });
+  }));
 
-  test("rows re-render when their own node changes — no stale name / icon / lock / depth / order", async () => {
+  test("rows re-render when their own node changes — no stale name / icon / lock / depth / order", iso(async () => {
     await open();
     await edit(`d.nodes.t1.name="Renamed layer"`);
     await sleep(100);
@@ -263,16 +306,16 @@ describe.skipIf(!CHROME)("S14 Layers: shared context menu + memoised rows, parit
     const s = await st();
     expect(s.rows).toEqual(["root", "b1", "s1", "h1", "t1", "t2"]);
     expect(await cdp().eval<string>(`document.querySelector('${row("b1")}').style.paddingLeft`)).toBe("20px");
-  });
+  }));
 
-  test("memoised rows: a node edit re-renders only its row; a selection change only the two rows involved", async () => {
+  test("memoised rows: a node edit re-renders only its row; a selection change only the two rows involved", iso(async () => {
     await open("en", "h1");
     expect(await renders(() => edit(`d.nodes.t1.name="Only me"`))).toEqual(["t1"]);
     expect(await renders(() => cdp().eval(`window.__stores.editor.getState().setSelectedNodeId("t1")`))).toEqual(["h1", "t1"]);
     expect(await label("t1")).toBe("Only me");
-  });
+  }));
 
-  test("right-click on the list's empty area: no menu, the native default is not prevented (as before)", async () => {
+  test("right-click on the list's empty area: no menu, the native default is not prevented (as before)", iso(async () => {
     await open();
     await cdp().eval(`window.__ctx=[];window.addEventListener('contextmenu',e=>window.__ctx.push(e.defaultPrevented))`);
     const l = await rectOf(cdp(), '[data-kbd-scope="layers"]');
@@ -280,9 +323,9 @@ describe.skipIf(!CHROME)("S14 Layers: shared context menu + memoised rows, parit
     await sleep(300);
     expect((await menu()).open).toBe(false);
     expect(await cdp().eval<boolean[]>(`window.__ctx`)).toEqual([false]);
-  });
+  }));
 
-  test("right-click row A, close, then right-click row B: Lock, Move down and Delete each act on B, and focus returns to B", async () => {
+  test("right-click row A, close, then right-click row B: Lock, Move down and Delete each act on B, and focus returns to B", iso(async () => {
     for (const action of ["Lock", "Move down", "Delete"]) {
       await open("en", null);
       await rightClickRow("h1");
@@ -305,9 +348,9 @@ describe.skipIf(!CHROME)("S14 Layers: shared context menu + memoised rows, parit
         expect((await st()).rows).toContain("h1");
       }
     }
-  }, 60000);
+  }), 60000);
 
-  test("long-press (touch / pen, 700 ms) opens the shared menu for the pressed row at the press point — not before", async () => {
+  test("long-press (touch / pen, 700 ms) opens the shared menu for the pressed row at the press point — not before", iso(async () => {
     await open("en", "h1");
     await countOpens();
     const p = await onRow("pointerdown", "t1");
@@ -327,9 +370,9 @@ describe.skipIf(!CHROME)("S14 Layers: shared context menu + memoised rows, parit
     await onRow("pointerdown", "b1", { pointerType: "pen" });
     expect(await until(MENU_OPEN, 1500)).toBe(true);
     expect((await menu()).openRows).toEqual(["b1"]);
-  });
+  }));
 
-  test("long-press is cancelled by a move over 8 px (a 4 px wobble still opens)", async () => {
+  test("long-press is cancelled by a move over 8 px (a 4 px wobble still opens)", iso(async () => {
     await open();
     await countOpens();
     await onRow("pointerdown", "h1");
@@ -340,9 +383,9 @@ describe.skipIf(!CHROME)("S14 Layers: shared context menu + memoised rows, parit
     await onRow("pointermove", "h1", { dx: 4 });
     expect(await until(MENU_OPEN, 1500)).toBe(true);
     expect((await menu()).openRows).toEqual(["h1"]);
-  });
+  }));
 
-  test("long-press is cancelled by pointerup, pointercancel or a list scroll before 700 ms", async () => {
+  test("long-press is cancelled by pointerup, pointercancel or a list scroll before 700 ms", iso(async () => {
     await open();
     await countOpens();
     for (const end of ["pointerup", "pointercancel", "scroll"]) {
@@ -353,17 +396,17 @@ describe.skipIf(!CHROME)("S14 Layers: shared context menu + memoised rows, parit
       await sleep(800);
       expect([end, await opens(), (await menu()).open]).toEqual([end, 0, false]);
     }
-  });
+  }));
 
-  test("a mouse pointerdown never starts a long-press", async () => {
+  test("a mouse pointerdown never starts a long-press", iso(async () => {
     await open();
     await countOpens();
     await onRow("pointerdown", "h1", { pointerType: "mouse" });
     await sleep(1000);
     expect([await opens(), (await menu()).open]).toEqual([0, false]);
-  });
+  }));
 
-  test("no double open when the platform's long-press contextmenu also fires (before or after our 700 ms)", async () => {
+  test("no double open when the platform's long-press contextmenu also fires (before or after our 700 ms)", iso(async () => {
     await open();
     await countOpens();
     // native event first (at 400 ms): it opens the menu, our timer is dropped
@@ -383,5 +426,5 @@ describe.skipIf(!CHROME)("S14 Layers: shared context menu + memoised rows, parit
     await onRow("contextmenu", "t1", { ctor: "mouse" });
     await sleep(300);
     expect([await opens(), (await menu()).openRows]).toEqual([2, ["t1"]]);
-  });
+  }));
 });
