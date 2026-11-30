@@ -123,11 +123,13 @@ export function TableEditor({ table, tables, issue, tableIssues, nameRef }: Prop
             <caption className="sr-only">{p("คอลัมน์")} · {t.name}</caption>
             <thead>
               <tr className="text-left text-xs text-muted-foreground">
-                <th scope="col" className="w-[30%] font-normal">{p("คอลัมน์")}</th>
-                <th scope="col" className="w-[24%] font-normal">{p("ชนิด")}</th>
-                <th scope="col" className="font-normal">{p("ต้องมีค่า")}</th>
-                <th scope="col" className="font-normal">{p("คีย์หลัก")}</th>
-                <th scope="col" className="w-[24%] font-normal">{p("ค่าเริ่มต้น")}</th>
+                {/* S12: same right padding as the body cells (pr-2), so a header never touches the next one
+                    ("Primary keyDefault" when the PK helper widened the Required column). */}
+                <th scope="col" className="w-[30%] pr-2 font-normal">{p("คอลัมน์")}</th>
+                <th scope="col" className="w-[24%] pr-2 font-normal">{p("ชนิด")}</th>
+                <th scope="col" className="pr-2 font-normal">{p("ต้องมีค่า")}</th>
+                <th scope="col" className="whitespace-nowrap pr-2 font-normal">{p("คีย์หลัก")}</th>
+                <th scope="col" className="w-[24%] pr-2 font-normal">{p("ค่าเริ่มต้น")}</th>
                 <th scope="col" className="w-8 font-normal"><span className="sr-only">{p("ตัวเลือก")}</span></th>
               </tr>
             </thead>

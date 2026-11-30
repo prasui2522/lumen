@@ -2201,6 +2201,7 @@ function BoxRow(props: FieldProps) {
       onReset={onReset}
       resetLabel={resetLabel}
       footer={footer}
+      footerFlush
       group={!linked}
     >
       {control}

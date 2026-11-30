@@ -27,6 +27,9 @@ type Props = {
   stacked?: boolean;
   /** S9b: a long caption wraps to two lines instead of truncating (e.g. "Backdrop blur"). */
   wrap?: boolean;
+  /** S12 (FOLLOWUPS 10): the footer starts under the caption instead of under the control, for wide footers
+   * (the four unlinked spacing sides) that would truncate their captions at the panel's minimum width. */
+  footerFlush?: boolean;
 };
 
 export const fieldLabelId = (id: string) => `${id}-label`;
@@ -44,6 +47,7 @@ export function FieldRow({
   group,
   stacked,
   wrap,
+  footerFlush,
 }: Props) {
   const p = usePhrase();
   const shownLabel = p(label);
@@ -115,7 +119,7 @@ export function FieldRow({
         <div className="flex min-w-0 flex-1 items-center gap-1">{children}</div>
         {reset}
       </div>
-      {footer ? <div className="pl-[96px] pr-8">{footer}</div> : null}
+      {footer ? <div className={footerFlush ? "pr-8" : "pl-[96px] pr-8"}>{footer}</div> : null}
     </div>
   );
 }
