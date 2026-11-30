@@ -509,3 +509,25 @@ fn s5_dark_auto_adds_toggle_and_tokens() {
     let site = list.iter().find(|e| e.path == "src/data/site.json").unwrap().text.clone().unwrap();
     assert!(site.contains("\"darkMode\": \"auto\""));
 }
+
+/// S11 (FOLLOWUPS 12): the editor now names the home page of a page-less document `home` (`ensurePages`), the id the
+/// export synthesises. site.json is the same bytes for both forms and for repeated exports.
+#[test]
+fn s11_home_page_id_is_stable_across_exports() {
+    let mut doc = rich();
+    doc.pages.clear();
+    let exts = HashMap::new();
+    let a = build_site_json(&doc, &exts).unwrap();
+    assert_eq!(build_site_json(&doc, &exts).unwrap(), a);
+    let mut with_home = doc.clone();
+    with_home.pages = vec![ProjectPage {
+        id: "home".into(),
+        name: "หน้าแรก".into(),
+        path: "/".into(),
+        root: doc.root.clone(),
+        nodes: doc.nodes.clone(),
+    }];
+    assert_eq!(build_site_json(&with_home, &exts).unwrap(), a);
+    let v: serde_json::Value = serde_json::from_str(&a).unwrap();
+    assert_eq!(v["pages"][0]["id"], "home");
+}

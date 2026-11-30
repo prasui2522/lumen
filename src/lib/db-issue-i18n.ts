@@ -43,13 +43,20 @@ const ISSUE_EN: Record<string, string> = {
   "(ไม่พบตาราง)": "(missing table)",
 };
 
+/**
+ * S11.1: the reserved-word message quotes the identifier, so a toast that also names the table
+ * (`select — "select" is a reserved word`) does not read as the name twice. The validator (and its Rust twin)
+ * keep the unquoted message; only the shown text changes. Thai: this is the one string allowed to change.
+ */
+const quoteReservedTh = (text: string) => text.replace(/(^|: )([a-z][a-z0-9_]*) เป็นคำสงวน$/, '$1"$2" เป็นคำสงวน');
+
 /** Translate a raw validateModel / identifierError message. */
 export function phraseIssue(locale: Locale, message: string): string {
-  if (locale === "th") return message;
+  if (locale === "th") return quoteReservedTh(message);
   const hit = ISSUE_EN[message];
   if (hit) return hit;
   let m: RegExpExecArray | null;
-  if ((m = /^(.+) เป็นคำสงวน$/.exec(message))) return `${m[1]} is a reserved word`;
+  if ((m = /^(.+) เป็นคำสงวน$/.exec(message))) return `"${m[1]}" is a reserved word`;
   if ((m = /^(.+) เป็นชื่อของระบบ$/.exec(message))) return `${m[1]} is a system name`;
   if ((m = /^ชื่อตารางซ้ำ: (.+)$/.exec(message))) return `Duplicate table name: ${m[1]}`;
   if ((m = /^ชื่อคอลัมน์ซ้ำ: (.+)$/.exec(message))) return `Duplicate column name: ${m[1]}`;
@@ -63,7 +70,7 @@ export function phraseIssue(locale: Locale, message: string): string {
  * `คอลัมน์ price: ค่าเริ่มต้นไม่ตรงกับชนิด` or a bare issue message.
  */
 export function phraseProblemLine(locale: Locale, text: string): string {
-  if (locale === "th") return text;
+  if (locale === "th") return quoteReservedTh(text);
   let m: RegExpExecArray | null;
   if ((m = /^ชื่อตาราง: (.+)$/.exec(text))) {
     return `${phrase(locale, "ชื่อตาราง")}: ${phraseIssue(locale, m[1]!)}`;

@@ -15,6 +15,7 @@ import { useDbModelStore } from "./db-model-store";
 import { useProjectsStore } from "@/stores/projects-store";
 import { lastRestoredFocus } from "./modal";
 import { validateModel } from "./db-validate";
+import { phraseIssue } from "./db-issue-i18n";
 
 /** `<project>-schema.sql`, stem from the `exportFileName` rules. */
 export function sqlExportFileName(projectName: string | null | undefined): string {
@@ -52,7 +53,8 @@ export async function exportSql(
   if (first) {
     // Table-less errors (e.g. 0 tables, decision 7) have no table part.
     const t = first.tableId ? model.tables.find((x) => x.id === first.tableId) : undefined;
-    const message = phrase(peekLocale(), first.message);
+    // S11 (FOLLOWUPS 9): validator messages have their EN in db-issue-i18n (as in Database mode), not in phrases.
+    const message = phraseIssue(peekLocale(), first.message);
     deps.toast.error(
       t
         ? fill("ส่งออกไม่ได้: {table} — {message}", { table: t.name || phrase(peekLocale(), "(ไม่มีชื่อ)"), message })

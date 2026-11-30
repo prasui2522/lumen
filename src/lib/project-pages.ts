@@ -34,6 +34,12 @@ export function makeProjectPage(name: string, path: string): ProjectPage {
   };
 }
 
+/**
+ * S11 (FOLLOWUPS 12): id of the home page added to a document saved without `pages`. Fixed (not a fresh UUID per
+ * load) so two exports of the same unchanged project are identical; it is also the id the Rust export uses then.
+ */
+export const HOME_PAGE_ID = "home";
+
 /** Ensure `pages` exists (home first). Does not rewrite version. */
 export function ensurePages(doc: PageDocument): PageDocument {
   if (doc.pages && doc.pages.length > 0) {
@@ -48,7 +54,7 @@ export function ensurePages(doc: PageDocument): PageDocument {
     ...doc,
     pages: [
       {
-        id: crypto.randomUUID(),
+        id: HOME_PAGE_ID,
         name: "หน้าแรก",
         path: "/",
         root: doc.root,

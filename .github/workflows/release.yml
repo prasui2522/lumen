@@ -81,6 +81,33 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: bun run tauri build --target ${{ matrix.rust_target }}
 
+      # Tauri names the macOS updater archive `<Product>.app.tar.gz` on both arches; give each its arch so the two
+      # do not collide when latest-json flattens the artifacts (make-latest-json maps them to darwin-*). The .dmg
+      # gets the same suffix when its name has no arch yet (Tauri usually writes `<Product>_<ver>_<arch>.dmg`).
+      - name: Name the macOS updater archive per arch
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          case "${{ matrix.rust_target }}" in
+            aarch64-apple-darwin) arch=aarch64 ;;
+            x86_64-apple-darwin) arch=x64 ;;
+            *) echo "unknown mac target"; exit 1 ;;
+          esac
+          b="src-tauri/target/${{ matrix.rust_target }}/release/bundle"
+          for f in "$b"/macos/*.app.tar.gz; do
+            [ -e "$f" ] || continue
+            case "$f" in *_${arch}.app.tar.gz) continue ;; esac
+            stem="${f%.app.tar.gz}"
+            mv "$f" "${stem}_${arch}.app.tar.gz"
+            mv "$f.sig" "${stem}_${arch}.app.tar.gz.sig"
+          done
+          for f in "$b"/dmg/*.dmg; do
+            [ -e "$f" ] || continue
+            case "$(basename "$f")" in rw.*|*_${arch}.dmg) continue ;; esac
+            mv "$f" "${f%.dmg}_${arch}.dmg"
+          done
+          ls -l "$b"/macos "$b"/dmg
+
       - name: Upload bundle artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -106,14 +133,27 @@ jobs:
           TAG="${{ github.event.inputs.tag || github.ref_name }}"
           VERSION="${TAG#v}"
           mkdir -p dist-upd
-          find artifacts -type f \( -name '*.AppImage' -o -name '*.exe' -o -name '*.msi' -o -name '*.tar.gz' -o -name '*.sig' -o -name '*.nsis.zip' \) -exec cp -n {} dist-upd/ \;
+          # Every installer of bundle.targets "all" (.AppImage, .deb, .rpm, -setup.exe, .msi, per-arch .dmg) and the
+          # Tauri v2 updater archives (createUpdaterArtifacts: true), each with its .sig; intermediates are dropped and
+          # two different files with one name fail the job.
+          bun scripts/stage-release-assets.mjs --from artifacts --to upd
           bun scripts/make-latest-json.mjs \
-            --dir dist-upd \
+            --dir upd \
             --version "$VERSION" \
             --tag "$TAG" \
             --repo "${{ github.repository }}" \
             --notes "Lumen $TAG" \
             --out dist-upd/latest.json
+          # Release assets: installers, updater archives and latest.json. The signatures are inside latest.json, so
+          # the .sig files are not published.
+          find upd -maxdepth 1 -type f ! -name '*.sig' -exec cp {} dist-upd/ \;
+          ls -l dist-upd
+          # Gate: every platform URL in latest.json is a published file and every platform has a signature.
+          bun scripts/check-latest-json.mjs \
+            --latest dist-upd/latest.json \
+            --assets dist-upd \
+            --repo "${{ github.repository }}" \
+            --tag "$TAG"
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
