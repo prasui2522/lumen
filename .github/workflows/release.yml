@@ -16,6 +16,11 @@ on:
       tag:
         description: "Release tag (e.g. v0.1.1)"
         required: true
+      draft:
+        description: "Create the GitHub Release as a DRAFT (no git tag until it is published by hand). Tag pushes always publish."
+        type: boolean
+        required: false
+        default: true
 
 permissions:
   contents: write
@@ -158,6 +163,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.inputs.tag || github.ref_name }}
+          # S17: a manual run is a draft unless draft=false is chosen; a tag push evaluates to false (= the old default).
+          draft: ${{ github.event_name == 'workflow_dispatch' && inputs.draft }}
           files: dist-upd/*
           generate_release_notes: true
         env:
