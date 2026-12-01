@@ -1,3 +1,4 @@
+import { keyedBy } from "@/components/editor/style/state-key";
 import { useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { NumberField } from "@/components/editor/style/NumberField";
@@ -31,11 +32,12 @@ type Props = {
   muted?: boolean;
 };
 
+export const UnitField = keyedBy("target", UnitFieldInner, "UnitField"); // S16: remounts per node + breakpoint + state
 /**
  * Number + unit (spec §2): px → number, % → "N%", auto → "auto".
  * Unknown strings (e.g. "100vh") are shown read-only with unit "—".
  */
-export function UnitField({ id, label, value, onCommit, disabled, muted }: Props) {
+function UnitFieldInner({ id, label, value, onCommit, disabled, muted }: Props) {
   const tr = usePhrase();
   const parsed = parse(value);
   // auto → px with no number yet: show an empty px input and write nothing

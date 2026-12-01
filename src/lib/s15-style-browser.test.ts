@@ -412,7 +412,9 @@ test(
     const r = await renders(() => segment(-1));
     expect(r.some((x) => x.startsWith("StyleSection"))).toBe(true);
     expect(r.some((x) => x.startsWith("FieldRow"))).toBe(true);
-    const icons = r.filter((x) => /^(ChevronDown|ChevronRight)\|sf-sec-|^RotateCcw\||^(Link2|Unlink2)\|/.test(x));
+    // S16: the box / border-extras rows hold per-breakpoint state and are keyed by breakpoint, so a breakpoint switch
+    // MOUNTS their link icons afresh (not a re-render); those icons are checked on the own-field edit below.
+    const icons = r.filter((x) => /^(ChevronDown|ChevronRight)\|sf-sec-|^RotateCcw\|/.test(x));
     expect(icons).toEqual([]);
     // an edit of an already-overridden field re-renders every row on desktop, where the reset buttons show
     await segment(0);

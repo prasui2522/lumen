@@ -1,3 +1,4 @@
+import { keyedBy } from "@/components/editor/style/state-key";
 import { useEffect, useRef, useState } from "react";
 import { Slider as SliderPrimitive } from "radix-ui";
 import { NumberField } from "@/components/editor/style/NumberField";
@@ -44,6 +45,7 @@ function canvasNode(nodeId: string): HTMLElement | null {
   );
 }
 
+export const OpacityField = keyedBy("target", OpacityFieldInner, "OpacityField"); // S16: remounts per node + breakpoint + state
 /**
  * Radix Slider (UI-REFRESH S4b). A pointer drag previews opacity on the
  * canvas node only — the document is not written per frame (a 3s drag used
@@ -53,7 +55,7 @@ function canvasNode(nodeId: string): HTMLElement | null {
  * (COALESCE_MS) like every other Style field. The thumb follows a local
  * draft so it never waits on the document.
  */
-export function OpacityField({
+function OpacityFieldInner({
   id,
   nodeId,
   label,

@@ -3,6 +3,7 @@
  * Chunk name must stay `preset-picker` (PHASE-11-SPEC §5.1 / §9.C). Save/delete live in
  * `preset-library-dialogs` so this chunk stays ≤ 3 kB gz.
  */
+import { keyedBy } from "@/components/editor/style/state-key";
 import { Suspense, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -80,7 +81,8 @@ function PresetThumb({ preset }: { preset: StylePreset }) {
   );
 }
 
-export function PresetPicker({ node, locked }: PresetPickerProps) {
+export const PresetPicker = keyedBy("node", PresetPickerInner, "PresetPicker"); // S16: remounts per node
+function PresetPickerInner({ node, locked }: PresetPickerProps) {
   const tr = usePhrase();
   const [open, setOpen] = useState(false);
   const [builtIns, setBuiltIns] = useState<StylePreset[] | null>(null);

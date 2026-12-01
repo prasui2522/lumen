@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { useStateKey } from "@/components/editor/style/state-key";
 import {
   Select,
   SelectContent,
@@ -63,8 +65,19 @@ export function SelectField({
   onCloseAutoFocus,
 }: Props) {
   const p = usePhrase();
+  // S16: the Style panel stays mounted across selection changes — close an open list when the selected node changes
+  // (state reset during render, keyed on the panel's node key; "" outside the panel).
+  const nodeKey = useStateKey("node");
+  const [open, setOpen] = useState(false);
+  const [openFor, setOpenFor] = useState(nodeKey);
+  if (openFor !== nodeKey) {
+    setOpenFor(nodeKey);
+    setOpen(false);
+  }
   return (
     <Select
+      open={open}
+      onOpenChange={setOpen}
       value={toItem(value)}
       disabled={disabled}
       onValueChange={(v) => {

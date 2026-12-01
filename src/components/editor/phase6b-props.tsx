@@ -1,3 +1,4 @@
+import { keyedBy } from "@/components/editor/style/state-key";
 import { Suspense, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -86,8 +87,9 @@ function linesKeyDown(e: ReactKeyboardEvent<HTMLTextAreaElement>, onEscape: () =
   }
 }
 
+const OptionsLinesRow = keyedBy("node", OptionsLinesRowInner, "OptionsLinesRow"); // S16: remounts per node
 /** One entry per line; blur / Ctrl|Cmd+Enter commits (Enter alone inserts a line — add options). */
-function OptionsLinesRow({
+function OptionsLinesRowInner({
   id, options, locked, onCommit, label = "ตัวเลือก (หนึ่งบรรทัดต่อหนึ่งตัวเลือก)",
 }: {
   id: string;
@@ -385,7 +387,8 @@ function MenubarEditor({
   );
 }
 
-function AvatarFile({ nodeId, assetId, locked }: { nodeId: string; assetId: string; locked: boolean }) {
+const AvatarFile = keyedBy("node", AvatarFileInner, "AvatarFile"); // S16: remounts per node
+function AvatarFileInner({ nodeId, assetId, locked }: { nodeId: string; assetId: string; locked: boolean }) {
   const tr = usePhrase();
   const projectId = useProjectsStore((s) => s.openId);
   const [busy, setBusy] = useState(false);

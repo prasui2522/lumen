@@ -1,3 +1,4 @@
+import { keyedBy } from "@/components/editor/style/state-key";
 import { useEffect, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -28,6 +29,7 @@ type Props = {
 
 const fmt = (v: number) => String(Math.round(v * 100) / 100);
 
+export const NumberField = keyedBy("target", NumberFieldInner, "NumberField"); // S16: remounts per node + breakpoint + state
 /**
  * Number input (spec §2, §5): writes each valid parse coalesced per frame;
  * empty/invalid/out-of-range text is not written while typing; Enter/blur
@@ -35,7 +37,7 @@ const fmt = (v: number) => String(Math.round(v * 100) / 100);
  * document from focus time (no undo entry); Shift+Arrow steps ×10; clamped.
  * One focus → Enter/blur session is ONE undo step (history group).
  */
-export function NumberField({
+function NumberFieldInner({
   id,
   value,
   onCommit,

@@ -1,3 +1,4 @@
+import { keyedBy } from "@/components/editor/style/state-key";
 import { useMemo, useRef, useState } from "react";
 import { Command } from "cmdk";
 import { Files } from "lucide-react";
@@ -41,11 +42,12 @@ function parsePagesKey(key: string): LinkPage[] {
   });
 }
 
+export const HrefField = keyedBy("node", HrefFieldInner, "HrefField"); // S16: remounts per node
 /**
  * URL / page path input + icon `เลือกหน้า` picker (PHASE-9-SPEC §3).
  * Shared by button/link `ลิงก์ปลายทาง`, breadcrumb / navigationMenu, and menubar items.
  */
-export function HrefField({ id, value, disabled, onCommit, label, className, ariaLabel }: Props) {
+function HrefFieldInner({ id, value, disabled, onCommit, label, className, ariaLabel }: Props) {
   const tr = usePhrase();
   const key = useProjectsStore((s) => pagesKey(s.openDocument));
   const pages = useMemo(() => parsePagesKey(key), [key]);

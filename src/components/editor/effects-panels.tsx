@@ -2,6 +2,7 @@
  * B2.2 / B3.2 lazy effects panels. Chunk name must stay `effects-panels` so the
  * initial JS bundle does not include shadow/gradient editors (PHASE-11-SPEC §9.B).
  */
+import { keyedBy } from "@/components/editor/style/state-key";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, ChevronUp, Plus, Trash2 } from "lucide-react";
 import { Slider as SliderPrimitive } from "radix-ui";
@@ -119,8 +120,9 @@ function LayerColor({
   );
 }
 
+const BlurSlider = keyedBy("target", BlurSliderInner, "BlurSlider"); // S16: remounts per node + breakpoint + state
 /** Blur slider 0–100: pointer drag commits once on release (B2.2 acceptance). */
-function BlurSlider({
+function BlurSliderInner({
   id,
   value,
   disabled,
@@ -444,8 +446,9 @@ export function ShadowEditor({
   );
 }
 
+export const ShadowSubGroup = keyedBy("node", ShadowSubGroupInner, "ShadowSubGroup"); // S16: remounts per node
 /** Collapsible เงา sub-group used by StylePanel EffectsSection. */
-export function ShadowSubGroup(props: ShadowEditorProps) {
+function ShadowSubGroupInner(props: ShadowEditorProps) {
   const tr = usePhrase();
   const [open, setOpen] = useState(false);
   const bodyId = "fx-shadow-body";
@@ -821,8 +824,9 @@ export function GradientEditor({
   );
 }
 
+export const GradientSubGroup = keyedBy("node", GradientSubGroupInner, "GradientSubGroup"); // S16: remounts per node
 /** Collapsible ไล่สี sub-group used by StylePanel EffectsSection. */
-export function GradientSubGroup(props: GradientEditorProps) {
+function GradientSubGroupInner(props: GradientEditorProps) {
   const tr = usePhrase();
   const [open, setOpen] = useState(false);
   const bodyId = "fx-gradient-body";
@@ -857,7 +861,8 @@ export function GradientSubGroup(props: GradientEditorProps) {
   );
 }
 
-function EffectsCollapse({
+const EffectsCollapse = keyedBy("node", EffectsCollapseInner, "EffectsCollapse"); // S16: remounts per node
+function EffectsCollapseInner({
   title,
   overridden,
   bodyId,

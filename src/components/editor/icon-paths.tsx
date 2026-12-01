@@ -2,6 +2,7 @@
  * Phase 11 A4.4/A4.5 — Lucide path-data glyph + icon picker (lazy `icon-paths` chunk).
  * Dynamically imported; do not static-import from the entry or App.
  */
+import { keyedBy } from "@/components/editor/style/state-key";
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import {
   FEATHER_DERIVED_ICON_NAMES,
@@ -69,8 +70,9 @@ export function IconGlyph({
   );
 }
 
+export const IconPicker = keyedBy("node", IconPickerInner, "IconPicker"); // S16: remounts per node
 /** T36 search + grid with roving focus; selection announces the icon name (T38a). */
-export function IconPicker({
+function IconPickerInner({
   value,
   disabled,
   onPick,

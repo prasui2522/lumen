@@ -1,6 +1,7 @@
 /**
  * B4.1: per-side borders (T90) and per-corner radius (T91–T95) for the เส้นขอบ section.
  */
+import { keyedBy } from "@/components/editor/style/state-key";
 import { useEffect, useState } from "react";
 import { Link2, Unlink2 } from "lucide-react";
 import { Toggle } from "@/components/ui/toggle";
@@ -83,7 +84,8 @@ type Props = {
   bp?: StyleBreakpoint;
 };
 
-export function BorderExtras({ nodeId, sides, corners, locked, bp }: Props) {
+export const BorderExtras = keyedBy("node", BorderExtrasInner, "BorderExtras"); // S16: remounts per node
+function BorderExtrasInner({ nodeId, sides, corners, locked, bp }: Props) {
   const tr = usePhrase();
   const [sidesOpen, setSidesOpen] = useState(() => !isEmptyBorderSides(sides));
   const [cornersOpen, setCornersOpen] = useState(

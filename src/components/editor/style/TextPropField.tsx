@@ -1,3 +1,4 @@
+import { keyedBy } from "@/components/editor/style/state-key";
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 
@@ -12,11 +13,12 @@ type Props = {
   ariaLabel?: string;
 };
 
+export const TextPropField = keyedBy("node", TextPropFieldInner, "TextPropField"); // S16: remounts per node
 /**
  * Plain text prop (href, asset id, alt). Commits once on blur/Enter (one undo
  * step); Escape discards the draft without writing (no history entry).
  */
-export function TextPropField({ id, value, onCommit, disabled, placeholder, mono, ariaLabel }: Props) {
+function TextPropFieldInner({ id, value, onCommit, disabled, placeholder, mono, ariaLabel }: Props) {
   const [draft, setDraft] = useState<string | null>(null);
   const commit = () => {
     if (draft !== null && draft !== value) onCommit(draft);

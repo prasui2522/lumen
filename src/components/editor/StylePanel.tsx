@@ -1,4 +1,5 @@
-import { Suspense, memo, useEffect, useMemo, useRef, useState } from "react";
+import { StateKeyProvider, keyedBy } from "@/components/editor/style/state-key";
+import { Suspense, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { toast } from "@/lib/toast";
@@ -260,9 +261,9 @@ export function StylePanel() {
           </p>
         </div>
       ) : (
-        // key = node id → switching selection remounts and drops half-typed input.
+        // S16: no key — the body stays mounted across selection changes; the stateful leaves (drafts, toggles,
+        // popovers) are keyed through StateKeyProvider (style/state-key.tsx) and start clean for the new node.
         <PanelBody
-          key={node.id}
           node={node}
           isRoot={isRoot}
           segment={segment}
@@ -294,9 +295,19 @@ function PanelBody({
   const p = usePhrase();
   const editState = useEditorStore((s) => s.forceDisplayState);
   const onState = editState !== null;
+  const shownSegment = onState ? "desktop" : segment;
+  const targetKey = `${node.id}|${shownSegment}|${editState ?? ""}`;
+  // S16: the body is no longer remounted per node, so put the scroll back at the top on a selection change
+  // like the remount did (before paint, no flash).
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [node.id]);
+
 
   return (
-    <div className="scrollbar-thin flex-1 overflow-auto px-3 pb-4">
+    <StateKeyProvider node={node.id} target={targetKey}>
+    <div ref={scrollRef} className="scrollbar-thin flex-1 overflow-auto px-3 pb-4">
       {locked ? (
         <div className="mb-3 flex min-w-0 items-start gap-1.5 rounded-md border border-border bg-muted/60 px-2 py-1.5 text-xs text-muted-foreground">
           <Lock className="mt-0.5 size-3 shrink-0" aria-hidden />
@@ -500,6 +511,7 @@ function PanelBody({
 
       {onState ? null : <MotionSection node={node} locked={locked} />}
     </div>
+    </StateKeyProvider>
   );
 }
 
@@ -613,8 +625,9 @@ const StateBar = memo(function StateBar({
  * content is inline.
  */
 
+const SuggestionsLinesRow = keyedBy("node", SuggestionsLinesRowInner, "SuggestionsLinesRow"); // S16: remounts per node
 /** Phase 11 A3.5 T23: multiline suggestions; blur / Ctrl|Cmd+Enter commits. */
-function SuggestionsLinesRow({
+function SuggestionsLinesRowInner({
   nodeId,
   suggestions,
   locked,
@@ -660,8 +673,9 @@ function errText(e: unknown, fallback: string): string {
   return fallback;
 }
 
+const ImageFileButton = keyedBy("node", ImageFileButtonInner, "ImageFileButton"); // S16: remounts per node
 /** Pick a local image. Cancel does not write. A successful pick is one `srcId` write. */
-function ImageFileButton({
+function ImageFileButtonInner({
   nodeId,
   assetId,
   locked,
@@ -1025,8 +1039,9 @@ const LIST_MARKER_OPTS = [
 const listLinesCls =
   "min-h-[4.5rem] w-full min-w-0 resize-y rounded-md border bg-transparent px-2 py-1.5 text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring disabled:opacity-50";
 
+const StaticItemsEditor = keyedBy("node", StaticItemsEditorInner, "StaticItemsEditor"); // S16: remounts per node
 /** รายการที่เห็นค้างของคำสั่งค้นและเมนูคลิกขวา (แบบจัดวาง ไม่มีสคริปต์) */
-function StaticItemsEditor({
+function StaticItemsEditorInner({
   nodeId,
   placeholder,
   items,
@@ -1074,8 +1089,9 @@ function StaticItemsEditor({
   );
 }
 
+const ListPropsEditor = keyedBy("node", ListPropsEditorInner, "ListPropsEditor"); // S16: remounts per node
 /** Phase 11 A4.1: T24 items + T25 ordered + T26–T28 marker. */
-function ListPropsEditor({
+function ListPropsEditorInner({
   nodeId,
   items,
   ordered,
@@ -1181,8 +1197,9 @@ function IconPropsEditor({
   );
 }
 
+const TablePropsEditor = keyedBy("node", TablePropsEditorInner, "TablePropsEditor"); // S16: remounts per node
 /** Phase 11 A4.3: open lazy table-editor dialog (T29); options T29a–c live in the dialog. */
-function TablePropsEditor({
+function TablePropsEditorInner({
   nodeId,
   columns,
   rows,
@@ -1245,8 +1262,9 @@ function TablePropsEditor({
   );
 }
 
+const ChartPropsEditor = keyedBy("node", ChartPropsEditorInner, "ChartPropsEditor"); // S16: remounts per node
 /** Phase 11 A5.4: open lazy chart-editor dialog (T41–T48). */
-function ChartPropsEditor({
+function ChartPropsEditorInner({
   nodeId,
   kind,
   categories,
@@ -2223,7 +2241,8 @@ function SimpleRow(props: FieldProps) {
   );
 }
 
-function BoxRow(props: FieldProps) {
+const BoxRow = keyedBy("node", BoxRowInner, "BoxRow"); // S16: remounts per node
+function BoxRowInner(props: FieldProps) {
   const { field, node } = props;
   const { id, overridden, value, disabled, onReset, resetLabel } = rowCommon(props);
   const { control, footer, linked } = useBoxSpacing({
@@ -2254,7 +2273,8 @@ function BoxRow(props: FieldProps) {
   );
 }
 
-function ColorRow(props: FieldProps) {
+const ColorRow = keyedBy("node", ColorRowInner, "ColorRow"); // S16: remounts per node
+function ColorRowInner(props: FieldProps) {
   const { field, node } = props;
   const { id, overridden, value, disabled, onReset, resetLabel } = rowCommon(props);
   const { control, footer } = useColorField({
