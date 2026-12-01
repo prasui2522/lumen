@@ -138,6 +138,13 @@ const MotionPanel = lazyNamed(() =>
 const PresetPicker = lazyNamed(() =>
   import("@/components/editor/preset-picker").then((m) => m.PresetPicker),
 );
+// S15 (RAM fix 2): memoised so a body re-render that does not change their props (segment / state switch, preview
+// device) does not re-render them.
+const PresetPickerMemo = memo(PresetPicker);
+const DbBindingSectionMemo = memo(DbBindingSectionLazy);
+// S15: static icon elements, created once (an identical element lets React skip the icon on a parent re-render).
+const CHEVRON_RIGHT_ICON = <ChevronRight className="size-3.5" />;
+const CHEVRON_DOWN_ICON = <ChevronDown className="size-3.5" />;
 import {
   applyOps,
   propOp,
@@ -277,39 +284,16 @@ function PanelBody({
   segment: StyleSegment;
   onSegment: (segment: StyleSegment) => void;
 }) {
-  const doc = useProjectsStore((s) => s.openDocument);
-  const eff = useMemo(() => resolvedStyle(node, doc?.meta), [node, doc?.meta]);
-  const locked = !!doc && isContentLocked(doc, node);
+  // S15 (RAM fix 2): subscribe to what the body renders (page meta for the resolved style + dark mode, and the
+  // locked flag), not the whole document, so an edit to another node does not re-render the panel.
+  const meta = useProjectsStore((s) => s.openDocument?.meta);
+  const eff = useMemo(() => resolvedStyle(node, meta), [node, meta]);
+  const locked = useProjectsStore((s) => !!s.openDocument && isContentLocked(s.openDocument, node));
   const typeLabel = useKindLabel()(node.type);
   const showLabel = useDisplayLayerLabel();
   const p = usePhrase();
-  const locale = useLocale();
-  const preset = usePreviewDeviceStore((s) => s.preset);
-  const landscape = usePreviewDeviceStore((s) => s.landscape);
-  const customW = usePreviewDeviceStore((s) => s.custom.w);
-  const multi = usePreviewDeviceStore((s) => s.multi);
   const editState = useEditorStore((s) => s.forceDisplayState);
-  const setForceDisplayState = useEditorStore((s) => s.setForceDisplayState);
-  const announce = useEditorStore((s) => s.announce);
-  const offersFocus = nodeOffersFocusState(node);
-  const stateOptions = STATE_SWITCH_OPTIONS.filter(
-    (o) => o.value !== "focusVisible" || offersFocus,
-  );
   const onState = editState !== null;
-
-  const chooseState = (raw: string) => {
-    if (raw === "normal") {
-      setForceDisplayState(null);
-      return;
-    }
-    const name = raw as NodeStateName;
-    if (name === "focusVisible" && !offersFocus) return;
-    setForceDisplayState(name);
-    if (segment !== "desktop") {
-      onSegment("desktop");
-      announce(STATE_LOCKS_BREAKPOINT_MSG);
-    }
-  };
 
   return (
     <div className="scrollbar-thin flex-1 overflow-auto px-3 pb-4">
@@ -323,63 +307,19 @@ function PanelBody({
       {nodeTypeHasPresets(node.type) ? (
         <div className="mb-3">
           <Suspense fallback={null}>
-            <PresetPicker node={node} locked={locked} />
+            <PresetPickerMemo node={node} locked={locked} />
           </Suspense>
         </div>
       ) : null}
 
-      <div className="mb-3 space-y-1">
-        <SegmentedField
-          id="sf-breakpoint"
-          label="จุดพักสไตล์"
-          fill
-          disabled={locked || onState}
-          value={onState ? "desktop" : segment}
-          options={STYLE_SEGMENTS}
-          className="h-7 p-0"
-          itemClassName="h-7 px-0.5 text-[11px] leading-4"
-          onChange={(v) => onSegment(v as StyleSegment)}
-        />
-        <SegmentedField
-          id="sf-state"
-          label="สถานะ"
-          fill
-          disabled={locked}
-          value={editState ?? "normal"}
-          options={stateOptions.map((o) => ({
-            value: o.value,
-            label: o.label,
-          }))}
-          className="h-7 p-0"
-          itemClassName="h-7 px-0.5 text-[11px] leading-4"
-          onChange={chooseState}
-        />
-        {onState ? (
-          <p className="text-[11px] text-muted-foreground" role="note">
-            {p(STATE_PAINT_ONLY_HINT)}
-          </p>
-        ) : (
-          <p className="text-[11px] text-muted-foreground">
-            {frameNote(preset, landscape, customW, multi, locale)}
-          </p>
-        )}
-        {onState && editState && node.states?.[editState] && !locked ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            className="h-7 px-1.5 text-[11px]"
-            onClick={() => writeClearNodeState(node.id, editState)}
-          >
-            {p(CLEAR_THIS_STATE_LABEL)}
-          </Button>
-        ) : null}
-        {!offersFocus ? (
-          <p className="text-[11px] text-muted-foreground" role="note">
-            {p("โฟกัสด้วยคีย์บอร์ดใช้ได้กับปุ่มที่มีลิงก์ ลิงก์ และช่องกรอกเท่านั้น")}
-          </p>
-        ) : null}
-      </div>
+      <StateBar
+        nodeId={node.id}
+        states={node.states}
+        offersFocus={nodeOffersFocusState(node)}
+        locked={locked}
+        segment={segment}
+        onSegment={onSegment}
+      />
 
       <section className="space-y-2 pb-3">
         <h3 className="text-xs font-medium text-muted-foreground">{p("องค์ประกอบ")}</h3>
@@ -407,7 +347,7 @@ function PanelBody({
               id="sf-dark"
               label="โหมดมืดตอนส่งออก"
               labelledBy={fieldLabelId("sf-dark")}
-              value={doc?.meta.darkMode === "auto" ? "auto" : "off"}
+              value={meta?.darkMode === "auto" ? "auto" : "off"}
               options={[
                 { value: "off", label: "ปิด" },
                 { value: "auto", label: "อัตโนมัติ" },
@@ -518,7 +458,7 @@ function PanelBody({
       {onState ? null : <NodePropsSection node={node} locked={locked} />}
       {onState ? null : (
         <Suspense fallback={null}>
-          <DbBindingSectionLazy node={node} locked={locked} />
+          <DbBindingSectionMemo node={node} locked={locked} />
         </Suspense>
       )}
 
@@ -562,6 +502,110 @@ function PanelBody({
     </div>
   );
 }
+
+/**
+ * S15 (RAM fix 2): breakpoint + state switches, frame note and state hints. Memoised with primitive / stable props so
+ * an edit of the selected node (or a typed field) does not re-render its two segmented controls.
+ */
+const StateBar = memo(function StateBar({
+  nodeId,
+  states,
+  offersFocus,
+  locked,
+  segment,
+  onSegment,
+}: {
+  nodeId: string;
+  states: Node["states"];
+  offersFocus: boolean;
+  locked: boolean;
+  segment: StyleSegment;
+  onSegment: (segment: StyleSegment) => void;
+}) {
+  const p = usePhrase();
+  const locale = useLocale();
+  const preset = usePreviewDeviceStore((s) => s.preset);
+  const landscape = usePreviewDeviceStore((s) => s.landscape);
+  const customW = usePreviewDeviceStore((s) => s.custom.w);
+  const multi = usePreviewDeviceStore((s) => s.multi);
+  const editState = useEditorStore((s) => s.forceDisplayState);
+  const setForceDisplayState = useEditorStore((s) => s.setForceDisplayState);
+  const announce = useEditorStore((s) => s.announce);
+  const stateOptions = STATE_SWITCH_OPTIONS.filter(
+    (o) => o.value !== "focusVisible" || offersFocus,
+  );
+
+  const chooseState = (raw: string) => {
+    if (raw === "normal") {
+      setForceDisplayState(null);
+      return;
+    }
+    const name = raw as NodeStateName;
+    if (name === "focusVisible" && !offersFocus) return;
+    setForceDisplayState(name);
+    if (segment !== "desktop") {
+      onSegment("desktop");
+      announce(STATE_LOCKS_BREAKPOINT_MSG);
+    }
+  };
+
+  const onState = editState !== null;
+
+  return (
+    <div className="mb-3 space-y-1">
+      <SegmentedField
+        id="sf-breakpoint"
+        label="จุดพักสไตล์"
+        fill
+        disabled={locked || onState}
+        value={onState ? "desktop" : segment}
+        options={STYLE_SEGMENTS}
+        className="h-7 p-0"
+        itemClassName="h-7 px-0.5 text-[11px] leading-4"
+        onChange={(v) => onSegment(v as StyleSegment)}
+      />
+      <SegmentedField
+        id="sf-state"
+        label="สถานะ"
+        fill
+        disabled={locked}
+        value={editState ?? "normal"}
+        options={stateOptions.map((o) => ({
+          value: o.value,
+          label: o.label,
+        }))}
+        className="h-7 p-0"
+        itemClassName="h-7 px-0.5 text-[11px] leading-4"
+        onChange={chooseState}
+      />
+      {onState ? (
+        <p className="text-[11px] text-muted-foreground" role="note">
+          {p(STATE_PAINT_ONLY_HINT)}
+        </p>
+      ) : (
+        <p className="text-[11px] text-muted-foreground">
+          {frameNote(preset, landscape, customW, multi, locale)}
+        </p>
+      )}
+      {onState && editState && states?.[editState] && !locked ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="xs"
+          className="h-7 px-1.5 text-[11px]"
+          onClick={() => writeClearNodeState(nodeId, editState)}
+        >
+          {p(CLEAR_THIS_STATE_LABEL)}
+        </Button>
+      ) : null}
+      {!offersFocus ? (
+        <p className="text-[11px] text-muted-foreground" role="note">
+          {p("โฟกัสด้วยคีย์บอร์ดใช้ได้กับปุ่มที่มีลิงก์ ลิงก์ และช่องกรอกเท่านั้น")}
+        </p>
+      ) : null}
+    </div>
+  );
+});
 
 /**
  * คุณสมบัติ — non-style props: link href/openInNewTab, image src, and the
@@ -672,7 +716,8 @@ function ImageFileButton({
   );
 }
 
-function NodePropsSection({ node, locked }: { node: Node; locked: boolean }) {
+// S15: memoised (re-renders only when its node / locked flag change).
+const NodePropsSection = memo(function NodePropsSection({ node, locked }: { node: Node; locked: boolean }) {
   const tr = usePhrase();
   if (isPhase6bType(node.type)) return <Phase6bProps node={node} locked={locked} />;
   const p = node.props;
@@ -957,7 +1002,7 @@ function NodePropsSection({ node, locked }: { node: Node; locked: boolean }) {
       )}
     </section>
   );
-}
+});
 
 const RATIO_OPTIONS = ASPECT_RATIOS.map((r) => ({ value: r, label: r.replace("/", ":") }));
 const ORIENT_H_V = [
@@ -1493,7 +1538,7 @@ const MotionSection = memo(function MotionSection({
           aria-controls={bodyId}
           onClick={() => toggle("motion")}
         >
-          {collapsed ? <ChevronRight className="size-3.5" /> : <ChevronDown className="size-3.5" />}
+          {collapsed ? CHEVRON_RIGHT_ICON : CHEVRON_DOWN_ICON}
           <span
             aria-hidden
             className={
@@ -1693,7 +1738,7 @@ const EffectsSection = memo(function EffectsSection({
           aria-controls={bodyId}
           onClick={() => toggle("effects")}
         >
-          {collapsed ? <ChevronRight className="size-3.5" /> : <ChevronDown className="size-3.5" />}
+          {collapsed ? CHEVRON_RIGHT_ICON : CHEVRON_DOWN_ICON}
           <span
             aria-hidden
             className={
@@ -1857,7 +1902,7 @@ const StyleSection = memo(function StyleSection({
           aria-controls={bodyId}
           onClick={() => toggle(id)}
         >
-          {collapsed ? <ChevronRight className="size-3.5" /> : <ChevronDown className="size-3.5" />}
+          {collapsed ? CHEVRON_RIGHT_ICON : CHEVRON_DOWN_ICON}
           {p(label)}
         </button>
         {(overridden.length > 0 || extrasOverridden) && !locked ? (

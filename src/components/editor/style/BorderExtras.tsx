@@ -23,6 +23,10 @@ import type {
 } from "@/schema";
 import { usePhrase } from "@/lib/phrases";
 
+// S15: static icon elements, created once (React skips an identical element on re-render).
+const LINK_ICON = <Link2 className="size-3.5" />;
+const UNLINK_ICON = <Unlink2 className="size-3.5" />;
+
 const SIDE_KEYS = [
   { k: "t" as const, label: "บน" },
   { k: "r" as const, label: "ขวา" },
@@ -146,7 +150,7 @@ export function BorderExtras({ nodeId, sides, corners, locked, bp }: Props) {
               }}
               className="size-7 min-w-7 shrink-0 px-0 focus-visible:ring-2"
             >
-              {sidesOpen ? <Unlink2 className="size-3.5" /> : <Link2 className="size-3.5" />}
+              {sidesOpen ? UNLINK_ICON : LINK_ICON}
             </Toggle>
           </TooltipTrigger>
           <TooltipContent>{tr("เส้นขอบแยกด้าน")}</TooltipContent>
@@ -218,7 +222,7 @@ export function BorderExtras({ nodeId, sides, corners, locked, bp }: Props) {
               }}
               className="size-7 min-w-7 shrink-0 px-0 focus-visible:ring-2"
             >
-              {cornersOpen ? <Unlink2 className="size-3.5" /> : <Link2 className="size-3.5" />}
+              {cornersOpen ? UNLINK_ICON : LINK_ICON}
             </Toggle>
           </TooltipTrigger>
           <TooltipContent>{tr("มุมโค้งแยกมุม")}</TooltipContent>

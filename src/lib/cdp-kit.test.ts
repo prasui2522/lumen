@@ -6,7 +6,7 @@
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 export function findChrome(): string | null {
   const env = process.env.CHROME_HEADLESS;
@@ -71,7 +71,9 @@ export type Browser = { cdp: Cdp; proc: ChildProcess; dir: string; bundleError: 
  * HTML between the reset style and the bundle script. Returns the connected browser; `bundleError` is "" on success.
  */
 export async function bootBrowser(entry: string, body: string, css = ""): Promise<Browser> {
-  const dir = mkdtempSync(join(tmpdir(), "a2b-"));
+  // S15: an absolute folder even when TMPDIR is relative (the page is opened as file://<dir>/page.html, so a relative
+  // TMPDIR made every browser test time out waiting for a page that never loads).
+  const dir = mkdtempSync(join(resolve(tmpdir()), "a2b-"));
   // A child `bun build` (not `Bun.build` in the test process): several in-process builds in one `bun test` run read each other's
   // files ("Unexpected reading file ... zustand"), a Bun bug; a separate process per bundle is isolated.
   const bundle = join(dir, "bundle.js");

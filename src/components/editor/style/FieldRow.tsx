@@ -5,6 +5,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { usePhrase } from "@/lib/phrases";
 import { cn } from "@/lib/utils";
 
+// S15: static icon element, created once (React skips an identical element on re-render).
+const RESET_ICON = <RotateCcw className="size-3.5" />;
+
 type Props = {
   id: string;
   label: string;
@@ -90,7 +93,7 @@ export function FieldRow({
               aria-label={`${shownReset}: ${shownLabel}`}
               onClick={onReset}
             >
-              <RotateCcw className="size-3.5" />
+              {RESET_ICON}
             </Button>
           </TooltipTrigger>
           <TooltipContent>{shownReset}</TooltipContent>

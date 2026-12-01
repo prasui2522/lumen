@@ -7,6 +7,10 @@ import { normalizeSpacing, type Sides } from "@/lib/document-ops";
 import { NumberField } from "@/components/editor/style/NumberField";
 import { usePhrase } from "@/lib/phrases";
 
+// S15: static icon elements, created once (React skips an identical element on re-render).
+const LINK_ICON = <Link2 className="size-3.5" />;
+const UNLINK_ICON = <Unlink2 className="size-3.5" />;
+
 const SIDES: readonly { k: keyof Sides; label: string }[] = [
   { k: "t", label: "บน" },
   { k: "r", label: "ขวา" },
@@ -68,7 +72,7 @@ export function useBoxSpacing({
           disabled={disabled}
           className="size-7 min-w-7 shrink-0 px-0 focus-visible:ring-2"
         >
-          {linked ? <Link2 className="size-3.5" /> : <Unlink2 className="size-3.5" />}
+          {linked ? LINK_ICON : UNLINK_ICON}
         </Toggle>
       </TooltipTrigger>
       <TooltipContent>{tr("แยกแต่ละด้าน")}</TooltipContent>
