@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useBlocker, useNavigate, useParams } from "react-router-dom";
@@ -18,6 +18,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { AppTooltipProvider } from "@/components/ui/tooltip";
 import type { LeaveIntent } from "@/components/editor/UnsavedChangesDialog";
 import { lazyNamed, useMountedOnce, whenIdle } from "@/lib/lazy";
+import { useRouteFocusHandoff } from "@/lib/focus-return";
 import { exportOpenProject } from "@/lib/export-project";
 import { setLastExportDest } from "@/lib/export-folder";
 import { useSplitSettings } from "@/lib/split-settings";
@@ -330,9 +331,24 @@ export function EditorPage() {
     }
   };
 
+  const routeRoot = useRef<HTMLDivElement | null>(null);
+  const editorFocusTarget = useCallback(
+    () => document.querySelector<HTMLElement>('[data-kbd-scope="canvas"]'),
+    [],
+  );
+  useRouteFocusHandoff(editorFocusTarget, routeRoot);
+  useLayoutEffect(() => {
+    if (!documentReady) return;
+    const a = document.activeElement;
+    const bridge = document.querySelector("[data-focus-bridge]");
+    if (!a || a === document.body || a === bridge) {
+      document.querySelector<HTMLElement>('[data-kbd-scope="canvas"]')?.focus({ preventScroll: true });
+    }
+  }, [documentReady]);
+
   return (
     <AppTooltipProvider>
-    <div className="flex h-svh min-w-0 flex-col overflow-hidden bg-background">
+    <div ref={routeRoot} className="flex h-svh min-w-0 flex-col overflow-hidden bg-background">
       <EditorTopBar
         title={title}
         dirty={dirty}

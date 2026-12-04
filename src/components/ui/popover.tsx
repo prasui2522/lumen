@@ -1,4 +1,5 @@
 import * as React from "react"
+import { FocusReturnOnClose } from "@/components/ui/focus-return-on-close"
 import { cn } from "cn"
 import { Popover as PopoverPrimitive } from "radix-ui"
 
@@ -18,6 +19,7 @@ function PopoverContent({
   className,
   align = "center",
   sideOffset = 4,
+  children,
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Content>) {
   return (
@@ -31,7 +33,10 @@ function PopoverContent({
           className
         )}
         {...props}
-      />
+      >
+        {children}
+        <FocusReturnOnClose />
+      </PopoverPrimitive.Content>
     </PopoverPrimitive.Portal>
   )
 }

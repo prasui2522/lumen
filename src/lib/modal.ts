@@ -104,6 +104,9 @@ export function useRestoreFocus(open: boolean): (e: Event) => void {
         return;
       }
     }
+    // Opener gone, but focus already moved on (e.g. to a neighbour card): keep it.
+    const a = document.activeElement;
+    if (a instanceof HTMLElement && a !== document.body && !a.hasAttribute("data-focus-bridge") && !a.closest(DIALOG_SEL)) return;
     focusFallback();
   }, []);
 }

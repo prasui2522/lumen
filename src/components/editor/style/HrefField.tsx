@@ -12,6 +12,7 @@ import { usePhrase } from "@/lib/phrases";
 import type { PageDocument } from "@/schema";
 import { useProjectsStore } from "@/stores/projects-store";
 import { cn } from "@/lib/utils";
+import { setPendingFocusReturn } from "@/lib/focus-return";
 
 type Props = {
   id: string;
@@ -84,7 +85,10 @@ function HrefFieldInner({ id, value, disabled, onCommit, label, className, ariaL
     setError(null);
   };
 
-  const onOpenChange = (o: boolean) => setOpen(o && !disabled);
+  const onOpenChange = (o: boolean) => {
+    if (!o) setPendingFocusReturn(() => inputRef.current);
+    setOpen(o && !disabled);
+  };
   if (open && disabled) setOpen(false);
 
   const warning = error ? null : missingPageWarning(value, pages);
@@ -146,6 +150,7 @@ function HrefFieldInner({ id, value, disabled, onCommit, label, className, ariaL
                   value={p.path}
                   keywords={[p.name]}
                   onSelect={() => {
+                    setPendingFocusReturn(() => inputRef.current);
                     setOpen(false);
                     setDraft(null);
                     apply(p.path);

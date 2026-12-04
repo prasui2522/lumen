@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { FocusReturnOnClose } from "@/components/ui/focus-return-on-close"
 import { cn } from "cn"
 import { AlertDialog as AlertDialogPrimitive } from "radix-ui"
 
@@ -47,6 +48,7 @@ function AlertDialogOverlay({
 function AlertDialogContent({
   className,
   size = "default",
+  children,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Content> & {
   size?: "default" | "sm"
@@ -62,7 +64,10 @@ function AlertDialogContent({
           className
         )}
         {...props}
-      />
+      >
+        {children}
+        <FocusReturnOnClose />
+      </AlertDialogPrimitive.Content>
     </AlertDialogPortal>
   )
 }

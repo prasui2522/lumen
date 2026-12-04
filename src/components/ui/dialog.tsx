@@ -1,4 +1,5 @@
 import * as React from "react"
+import { FocusReturnOnClose } from "@/components/ui/focus-return-on-close"
 import { cn } from "cn"
 import { Dialog as DialogPrimitive } from "radix-ui"
 
@@ -70,6 +71,7 @@ function DialogContent({
         {...props}
       >
         {children}
+        <FocusReturnOnClose />
         {showCloseButton && (
           <DialogPrimitive.Close data-slot="dialog-close" asChild>
             <Button

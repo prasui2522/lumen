@@ -36,6 +36,7 @@ export function ProjectCard({ project, onRequestDelete }: Props) {
         type="button"
         className="flex w-full cursor-pointer flex-col rounded-xl text-left outline-none focus-visible:ring-3 focus-visible:ring-ring"
         onClick={open}
+        data-project-open={project.id}
         aria-label={`${p("เปิดโปรเจกต์")} ${project.name}`}
       >
         <span

@@ -199,7 +199,9 @@ export function DesignCanvas() {
   // project list): take it in the same commit, before anything can see <body>.
   useLayoutEffect(() => {
     const a = document.activeElement;
-    if (!a || a === document.body) scopeRef.current?.focus({ preventScroll: true });
+    if (!a || a === document.body || (a instanceof HTMLElement && a.hasAttribute("data-focus-bridge"))) {
+      scopeRef.current?.focus({ preventScroll: true });
+    }
   }, []);
 
   const [dropIndicator, setDropIndicator] = useState<ParentRef | null>(null);

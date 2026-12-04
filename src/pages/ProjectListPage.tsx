@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -13,6 +13,7 @@ import { AppTooltipProvider } from "@/components/ui/tooltip";
 import { ProjectCard, ProjectCardSkeleton } from "@/components/projects/ProjectCard";
 import { ProjectEmptyState } from "@/components/projects/ProjectEmptyState";
 import { lazyNamed, useMountedOnce, whenIdle } from "@/lib/lazy";
+import { setPendingFocusReturn, useRouteFocusHandoff } from "@/lib/focus-return";
 import {
   useProjectsStore,
   type ProjectSummary,
@@ -104,9 +105,13 @@ export function ProjectListPage() {
     [],
   );
 
+  const routeRoot = useRef<HTMLDivElement | null>(null);
+  const listFocusTarget = useCallback(() => document.querySelector<HTMLElement>("[data-focus-fallback]"), []);
+  useRouteFocusHandoff(listFocusTarget, routeRoot);
+
   return (
     <AppTooltipProvider>
-    <div className="relative flex min-h-svh min-w-0 flex-col overflow-x-hidden bg-background">
+    <div ref={routeRoot} className="relative flex min-h-svh min-w-0 flex-col overflow-x-hidden bg-background">
       <div
         aria-hidden
         className="pointer-events-none absolute inset-x-0 top-0 h-56 bg-[radial-gradient(120%_80%_at_10%_-10%,oklch(0.88_0.08_195/0.55),transparent_55%),radial-gradient(90%_70%_at_90%_0%,oklch(0.9_0.07_230/0.4),transparent_50%)] dark:bg-[radial-gradient(120%_80%_at_10%_-10%,oklch(0.35_0.08_205/0.45),transparent_55%),radial-gradient(90%_70%_at_90%_0%,oklch(0.32_0.07_230/0.35),transparent_50%)]"
@@ -226,8 +231,15 @@ export function ProjectListPage() {
         busy={loading}
         onConfirm={async () => {
           if (!pendingDelete) return;
+          const card = (id: string) => document.querySelector<HTMLElement>(`[data-project-open="${CSS.escape(id)}"]`);
+          const i = shown.findIndex((x) => x.id === pendingDelete.id);
+          const next = shown[i + 1] ?? shown[i - 1];
           const ok = await deleteProject(pendingDelete.id);
-          if (ok) setPendingDelete(null);
+          if (ok) {
+            // The card is gone: focus the neighbour card, not the page fallback.
+            if (next) setPendingFocusReturn(() => (card(pendingDelete.id) ? null : card(next.id)));
+            setPendingDelete(null);
+          }
         }}
       />
       ) : null}

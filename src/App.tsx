@@ -58,6 +58,12 @@ function Shell() {
       <Suspense fallback={<PageFallback />}>
         <Outlet />
       </Suspense>
+      {/* S20: holds focus across a route swap so it does not fall to <body> before the next page mounts. */}
+      <div
+        data-focus-bridge=""
+        tabIndex={-1}
+          style={{ position: "fixed", width: 1, height: 1, padding: 0, margin: -1, overflow: "hidden", clip: "rect(0, 0, 0, 0)", whiteSpace: "nowrap", border: 0 }}
+      />
       <ThemedToaster />
     </>
   );

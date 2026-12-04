@@ -1,4 +1,5 @@
 import * as React from "react"
+import { holdFocusTarget } from "@/lib/focus-return"
 import { cn } from "cn"
 import { Select as SelectPrimitive } from "radix-ui"
 import { ChevronDownIcon, CheckIcon, ChevronUpIcon } from "lucide-react"
@@ -35,10 +36,24 @@ function SelectFocusReturn() {
   const mark = React.useRef<HTMLSpanElement>(null)
   React.useLayoutEffect(() => {
     const el = mark.current
-    return () => {
+    const restore = () => {
       const list = el?.closest('[data-slot="select-content"]')
       const t = trigger?.current
-      if (list?.contains(document.activeElement) && t?.isConnected) t.focus({ preventScroll: true })
+      const active = document.activeElement
+      const lost = !active || active === document.body || active === document.documentElement || !!list?.contains(active)
+      if (lost && t?.isConnected) {
+        t.focus({ preventScroll: true })
+        if (document.activeElement === t) holdFocusTarget(t)
+      }
+    }
+    const content = el?.closest('[data-slot="select-content"]')
+    const obs = new MutationObserver(() => {
+      if (content?.getAttribute("data-state") === "closed") restore()
+    })
+    if (content) obs.observe(content, { attributes: true, attributeFilter: ["data-state"] })
+    return () => {
+      obs.disconnect()
+      restore()
     }
   }, [trigger])
   return <span ref={mark} hidden />

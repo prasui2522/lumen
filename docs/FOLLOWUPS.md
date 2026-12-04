@@ -15,7 +15,11 @@ Small items found during reviews that are deliberately **not** fixed in the slic
 
 Fix options: (a) dim only the label and icon (put `opacity-60` on those children, not the row), or (b) add `focus-visible:opacity-100` to the row. Option (a) also keeps the selected-row bar at full strength. Re-measure the ring in light and dark after the fix.
 
-## Focus briefly lands on `<body>` (found in Phase 10 step 8)
+## Focus briefly lands on `<body>` (found in Phase 10 step 8) — FIXED in S20 (2026-12-05)
+
+**Fixed in S20:** move focus in a layout-effect cleanup (or a mount layout effect) before paint, so `<body>` is not the active element while Radix's `setTimeout(0)` restore runs. A persistent `data-focus-bridge` in the shell parks focus across route swaps (open a project / back to the list). After a restore, `holdFocusTarget` immediately puts focus back if the browser clears it to `<body>` with no `relatedTarget` while the pointer is still down (select closed by clicking outside); the hold is released on pointerup, on Tab, on window blur, or after 1.5 s, and it never pulls focus back when the press was not in this document or focus went to an iframe or another window (Preview iframe, embeds, Alt+Tab; Designer M1). When a focused dialog button becomes `disabled` (delete-project confirm), a MutationObserver parks focus on the open dialog content before paint. Overlay return targets prefer `[aria-controls]` over `aria-labelledby` (a dialog's title is inside the closing dialog), with a focus-history fallback when the opener is gone. Per-flow assertion tests in Chromium (all nine flows; keyboard for delete-table and delete-project) require that no animation frame sees `<body>` as `activeElement`. The original WebKitGTK timings follow.
+
+**Remains:** not re-timed in the real WebKitGTK app — please try the nine flows by keyboard there (and flow 9 by clicking outside a `ui/select` list). Deleting a project whose card is gone now focuses the neighbour card (next, else previous; flow 6b); if the card is still listed, focus returns to its menu trigger (flow 6). Sub-millisecond `focusout` hops through `<body>` can still show up as event-order noise; they are not treated as a gap unless a frame still shows `<body>`. Designer: CONDITIONAL PASS, M1 and L1 addressed before commit.
 
 Measured in the real app (WebKitGTK) with a focus probe. Each one is a short gap where `document.activeElement` is `<body>` before focus reaches its target; screen readers can announce the page instead of the target. These pre-date Phase 10 step 8 and are not regressions.
 

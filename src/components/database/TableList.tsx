@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { MoreHorizontal, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { setPendingFocusReturn } from "@/lib/focus-return";
 import type { DbTable } from "@/lib/db-model";
 import { useDbModelStore } from "@/lib/db-model-store";
 import { usePhrase } from "@/lib/phrases";
@@ -36,6 +37,12 @@ export function TableList({ tables, selectedId, withIssues, modelIssue, onAdd, o
   const activeId = tables.some((t) => t.id === active) ? active : (selectedId ?? tables[0]?.id ?? null);
   /** Where focus goes when a menu closes (rename → name field, delete → neighbour). */
   const afterMenu = useRef<(() => void) | null>(null);
+  useLayoutEffect(() => {
+    const fn = afterMenu.current;
+    if (!fn) return;
+    afterMenu.current = null;
+    fn();
+  });
 
   const rowButton = (id: string) => listRef.current?.querySelector<HTMLElement>(`[data-table-id="${CSS.escape(id)}"]`);
   const focusRow = (index: number) => {
@@ -128,12 +135,17 @@ export function TableList({ tables, selectedId, withIssues, modelIssue, onAdd, o
                       const neighbour = rest[Math.min(i, rest.length - 1)] ?? null;
                       useDbModelStore.getState().removeTable(t.id);
                       if (selected) useDbModelStore.getState().selectTable(neighbour?.id ?? null);
-                      afterMenu.current = () => {
+                      const focusNeighbour = () => {
                         if (neighbour) {
                           setActive(neighbour.id);
                           rowButton(neighbour.id)?.focus();
                         } else document.querySelector<HTMLElement>("[data-db-add-table]")?.focus();
                       };
+                      afterMenu.current = focusNeighbour;
+                      setPendingFocusReturn(() => {
+                        if (neighbour) return rowButton(neighbour.id) ?? null;
+                        return document.querySelector<HTMLElement>("[data-db-add-table]");
+                      });
                     }}
                   >
                     {p("ลบตาราง")}
