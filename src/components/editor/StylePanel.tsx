@@ -247,7 +247,7 @@ export function StylePanel() {
     <aside
       data-kbd-pane="style"
       tabIndex={-1}
-      className="flex h-full w-full min-w-0 flex-col bg-sidebar text-sidebar-foreground"
+      className="@container flex h-full w-full min-w-0 flex-col bg-sidebar text-sidebar-foreground"
     >
       <div className="flex h-10 shrink-0 items-center px-3">
         <span className="text-[11px] font-medium text-muted-foreground">
@@ -2235,6 +2235,7 @@ function SimpleRow(props: FieldProps) {
       onReset={onReset}
       resetLabel={resetLabel}
       group={field.control === "segmented"}
+      stackWhenNarrow={field.control === "font"} // S18: the Font select stacks under its caption at the 256 px minimum
     >
       <div className={cn("flex min-w-0 flex-1 items-center gap-1")}>{control}</div>
     </FieldRow>

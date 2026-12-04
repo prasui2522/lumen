@@ -24,6 +24,6 @@ describe("S12 FieldRow footer indent", () => {
     expect(footerWrap(html())).toBe("pl-[96px] pr-8");
   });
   test("footerFlush drops only the left indent", () => {
-    expect(footerWrap(html(true))).toBe("pr-8");
+    expect(footerWrap(html(true))).toBe("pl-3 pr-8"); // S18: + the caption text inset (dot + gap)
   });
 });

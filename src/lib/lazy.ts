@@ -1,28 +1,42 @@
-import { createElement, lazy, useState, type ComponentType } from "react";
+import { createElement, useState, type ComponentType } from "react";
 
 /**
- * `React.lazy` for a named export, plus `preload()` so a chunk can be fetched
+ * A lazily loaded named export, plus `preload()` so a chunk can be fetched
  * ahead of use (idle time) without rendering it.
  *
- * Once the module has resolved, the real component is cached and rendered
- * DIRECTLY — no React.lazy / Suspense round-trip. React.lazy suspends on the
- * first render even for a settled promise, and Suspense throttles the reveal
- * (~300 ms), which made the first dialog open feel slow even when preloaded.
- * Until then the lazy wrapper suspends as usual (the nearest Suspense shows its
- * fallback). The cache is set in our own `.then`, which runs before React's,
- * so the lazy wrapper never commits after resolution — no remount/state loss.
+ * S18 (FOLLOWUPS item 9): ONE stable component type renders every state, so the
+ * chunk loading never remounts the subtree (before, `lazyNamed` rendered a
+ * React.lazy element first and the resolved component later; the first
+ * re-render after the chunk loaded remounted it and lost its local state).
+ *  - loaded: the real component, directly (no Suspense round-trip; React.lazy
+ *    suspends on its first render even for a settled promise, and Suspense
+ *    throttles the reveal ~300 ms, which made the first dialog open feel slow);
+ *  - not loaded yet: throw the load promise, so the nearest Suspense shows its
+ *    fallback until it resolves;
+ *  - rejected: throw the error, so the nearest error boundary (the route's
+ *    errorElement) shows its error state. The rejection is remembered, so a
+ *    re-render after it throws the same error again without loading again (no
+ *    throw / reload loop).
  */
 export function lazyNamed<P extends object>(load: () => Promise<ComponentType<P>>) {
   let pending: Promise<{ default: ComponentType<P> }> | null = null;
   let resolved: ComponentType<P> | null = null;
+  let failure: { error: unknown } | null = null;
   const preload = () =>
-    (pending ??= load().then((c) => {
-      resolved = c;
-      return { default: c };
-    }));
-  const Lazy = lazy(preload);
+    (pending ??= load().then(
+      (c) => {
+        resolved = c;
+        return { default: c };
+      },
+      (e: unknown) => {
+        failure = { error: e };
+        throw e;
+      },
+    ));
   function LazyNamed(props: P) {
-    return createElement((resolved ?? Lazy) as ComponentType<P>, props);
+    if (resolved) return createElement(resolved, props);
+    if (failure) throw failure.error; // S18: remembered rejection -> error boundary, no reload
+    throw preload();
   }
   return Object.assign(LazyNamed, { preload });
 }

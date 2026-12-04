@@ -128,7 +128,7 @@ export function TableEditor({ table, tables, issue, tableIssues, nameRef }: Prop
                 <th scope="col" className="w-[30%] pr-2 font-normal">{p("คอลัมน์")}</th>
                 <th scope="col" className="w-[24%] pr-2 font-normal">{p("ชนิด")}</th>
                 <th scope="col" className="pr-2 font-normal">{p("ต้องมีค่า")}</th>
-                <th scope="col" className="whitespace-nowrap pr-2 font-normal">{p("คีย์หลัก")}</th>
+                <th scope="col" className="min-w-[6.5rem] whitespace-nowrap pr-2 font-normal">{p("คีย์หลัก")}</th>
                 <th scope="col" className="w-[24%] pr-2 font-normal">{p("ค่าเริ่มต้น")}</th>
                 <th scope="col" className="w-8 font-normal"><span className="sr-only">{p("ตัวเลือก")}</span></th>
               </tr>
@@ -280,7 +280,7 @@ function ColumnRow({
           </p>
         ) : null}
       </td>
-      <td className="pr-2 pt-1">
+      <td className="min-w-[6.5rem] pr-2 pt-1">
         <Switch
           id={`${id}-pk`}
           checked={isPk}

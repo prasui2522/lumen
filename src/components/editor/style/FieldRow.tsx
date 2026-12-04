@@ -31,8 +31,15 @@ type Props = {
   /** S9b: a long caption wraps to two lines instead of truncating (e.g. "Backdrop blur"). */
   wrap?: boolean;
   /** S12 (FOLLOWUPS 10): the footer starts under the caption instead of under the control, for wide footers
-   * (the four unlinked spacing sides) that would truncate their captions at the panel's minimum width. */
+   * (the four unlinked spacing sides) that would truncate their captions at the panel's minimum width.
+   * S18: `pl-3` (12 px = the 6 px override dot + the 6 px gap) lines the footer up with the caption TEXT, not the dot. */
   footerFlush?: boolean;
+  /**
+   * S18 (S12 Low 3): stack the control under the caption when the Style pane is narrow (≤ 279 px, i.e. the 256 px
+   * minimum), so a long value (Font select, Link target) is not truncated. Wider panes keep the one-line row.
+   * Needs `@container` on the pane (`data-kbd-pane="style"`).
+   */
+  stackWhenNarrow?: boolean;
 };
 
 export const fieldLabelId = (id: string) => `${id}-label`;
@@ -51,6 +58,7 @@ export function FieldRow({
   stacked,
   wrap,
   footerFlush,
+  stackWhenNarrow,
 }: Props) {
   const p = usePhrase();
   const shownLabel = p(label);
@@ -58,6 +66,8 @@ export function FieldRow({
   const captionCls = cn(
     "flex shrink-0 items-center gap-1.5 text-xs",
     stacked ? "min-w-0 flex-1" : "w-[88px]",
+    // S18: narrow pane — the caption takes the first line (reset at its end), the control the next one
+    !stacked && stackWhenNarrow && "@max-[279px]:min-h-6 @max-[279px]:w-auto @max-[279px]:min-w-0 @max-[279px]:flex-1",
     overridden ? "font-medium text-foreground" : "text-muted-foreground",
   );
   const caption = (
@@ -115,14 +125,23 @@ export function FieldRow({
     );
   }
 
+  // S18 stackWhenNarrow: same DOM in both layouts (only classes change), so the control keeps its state when the pane
+  // is resized; at ≤ 279 px the control wraps to its own full-width line (order-last), the reset stays by the caption.
   return (
     <div className="space-y-1">
-      <div className="flex min-h-7 items-center gap-2">
+      <div className={cn("flex min-h-7 items-center gap-2", stackWhenNarrow && "flex-wrap @max-[279px]:gap-y-1")}>
         {captionEl}
-        <div className="flex min-w-0 flex-1 items-center gap-1">{children}</div>
+        <div
+          className={cn(
+            "flex min-w-0 flex-1 items-center gap-1",
+            stackWhenNarrow && "@max-[279px]:order-last @max-[279px]:basis-full",
+          )}
+        >
+          {children}
+        </div>
         {reset}
       </div>
-      {footer ? <div className={footerFlush ? "pr-8" : "pl-[96px] pr-8"}>{footer}</div> : null}
+      {footer ? <div className={footerFlush ? "pl-3 pr-8" : "pl-[96px] pr-8"}>{footer}</div> : null}
     </div>
   );
 }

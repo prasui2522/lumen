@@ -132,6 +132,9 @@ const EN: Record<string, string> = {
   "ค้นหาหน้า…": "Search pages…",
   "/หน้า หรือ https://…": "/page or https://…",
   "เลือกหน้า": "Choose page",
+  "ไม่มีหน้านี้ในโปรเจกต์": "This page is not in the project",
+  "ใช้ได้เฉพาะ http, https, mailto, tel หรือเส้นทางหน้า":
+    "Only http, https, mailto, tel, or a page path is allowed",
   "ค้นหาไอคอน": "Search icons",
   "เลือกแล้ว": "Selected",
   "ชื่อไอคอน": "Icon name",

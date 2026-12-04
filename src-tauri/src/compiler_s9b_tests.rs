@@ -614,3 +614,35 @@ fn s9d_compile_and_export_carry_the_ink() {
     // S9c sections (no ink anywhere): no ink rules
     assert!(!zip_entry(&export_zip(&fixture(A13_SECTIONS_DOC)), "src/styles/kinds.css").contains("data-wb-ink"));
 }
+
+#[test]
+fn s18_ink_hover_decoration_and_button_edge_only_with_ink() {
+    // S18 / S18.1 (S9d Low (a), (b)): the new rules, only in output that carries an ink
+    let hover = r#"@media (hover:hover){[data-wb-ink] .t-link:hover{text-decoration-thickness:2px;text-underline-offset:3px}}"#;
+    let edge = concat!(
+        r#"[data-wb-ink] .t-button{border-color:var(--wb-a13-link)}"#,
+        r#"[data-wb-ink] .t-button:not(:focus-visible){outline:1px solid var(--wb-a13-link);outline-offset:-1px}"#,
+    );
+    let d = fixture(A13_SURFACES_DOC);
+    let html = compile(&d, &CompileOptions::default()).unwrap();
+    let zip = export_zip(&d);
+    let kinds = zip_entry(&zip, "src/styles/kinds.css");
+    for css in [&html, &kinds] {
+        assert!(css.contains(&format!("{hover}{edge}")), "ink hover decoration + border-color/outline edge, right after the ink values");
+        // after the ink values (which set --wb-a13-link), before the tone rules that read them
+        assert!(css.find(r#"[data-wb-ink="black"]{"#).unwrap() < css.find(hover).unwrap());
+    }
+    // no ink anywhere (A13 sections, A13 defaults, legacy): neither rule
+    for doc in [A13_SECTIONS_DOC, A13_DOC, LEGACY_DOC] {
+        let d = fixture(doc);
+        let html = compile(&d, &CompileOptions::default()).unwrap();
+        let kinds = zip_entry(&export_zip(&d), "src/styles/kinds.css");
+        for css in [&html, &kinds] {
+            assert!(!css.contains("text-decoration-thickness") && !css.contains(edge));
+        }
+    }
+    // 3b: the edge is the ink on the mid-grey surfaces: >= 3:1 (non-text contrast)
+    assert!(ratio("#000000", "#808080") >= 3.0);
+    assert!(ratio("#ffffff", "#6b7280") >= 3.0);
+    assert!(ratio("#000000", "#7a7a7a") >= 3.0);
+}

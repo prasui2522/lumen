@@ -1013,6 +1013,22 @@ pub(crate) fn a13_tone_css(button: bool, link: bool, compile: bool, ink: bool) -
              [{INK_ATTR}=\"white\"]{{--wb-a13-link:#ffffff;--wb-a13-link-hover:#ffffff}}\
              [{INK_ATTR}=\"black\"]{{--wb-a13-link:#000000;--wb-a13-link-hover:#000000}}"
         ));
+        // S18 (S9d Low (a)): on an ink surface (mid-grey) the link hover keeps the ink colour, so the hover is
+        // shown by a thicker underline, further from the text.
+        // S18.1 (S9d Low (b), Designer fail): the ink must be the OUTERMOST pixel on the mid-grey, and must not
+        // change the button's size. An inset box-shadow sat *inside* the template/shadcn 1 px transparent border,
+        // so the outer edge was still the fill (~1.8:1). A node's own box-shadow also overrode that ring.
+        // On [data-wb-ink]: paint an existing border in the ink (the shadcn `border border-transparent`); when
+        // there is no border (compile() static: border-width 0), draw a 1 px outline. The outline is only at rest
+        // (`:not(:focus-visible)`) so the existing 2 px / offset-2 focus ring stays visible (a rest `outline`
+        // would override it — same property, and this rule is later). Offset is -1 px, not 0: 0 would paint
+        // *outside* the border-box and grow the silhouette by 1 px (and would add a second ring outside a
+        // shadcn 1 px border). -1 px keeps size and position and still puts the ink on the outermost pixel of
+        // the existing box. Both rules exist only when some surface carries an ink, so every other export is
+        // byte-identical.
+        out.push_str(&format!(
+            "@media (hover:hover){{[{INK_ATTR}] .t-link:hover{{text-decoration-thickness:2px;text-underline-offset:3px}}}}[{INK_ATTR}] .t-button{{border-color:var(--wb-a13-link)}}[{INK_ATTR}] .t-button:not(:focus-visible){{outline:1px solid var(--wb-a13-link);outline-offset:-1px}}"
+        ));
     }
     out.push_str(&a13_scoped_css(button, link, &[("", "", format!("[{TONE_ATTR}]"))], compile, &A13_TONE_SET));
     out

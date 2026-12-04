@@ -169,7 +169,7 @@ function HrefFieldInner({ id, value, disabled, onCommit, label, className, ariaL
         <div className="flex min-w-0 items-center gap-1">{controls}</div>
         {message ? (
           <p id={msgId} className="text-[11px] leading-4 text-destructive">
-            {message}
+            {tr(message)}
           </p>
         ) : null}
       </div>
@@ -182,10 +182,11 @@ function HrefFieldInner({ id, value, disabled, onCommit, label, className, ariaL
       label={label}
       overridden={false}
       locked={disabled}
+      stackWhenNarrow
       footer={
         message ? (
           <p id={msgId} className="text-[11px] leading-4 text-destructive">
-            {message}
+            {tr(message)}
           </p>
         ) : undefined
       }
