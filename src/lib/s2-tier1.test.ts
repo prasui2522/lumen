@@ -4,7 +4,8 @@
  * - Source contracts: runtime entry sets the flag; render-node emits data-node-id only under it; frame CSP present.
  * - Parity (real headless Chromium): the prebuilt runtime fed a fixture's site.json + CSS renders the same
  *   `<main>` DOM as the built export of that fixture, after stripping `data-node-id`; the export has 0 of them.
- *   Skipped (reported) without Chromium, the template's node_modules, or a built public/preview-runtime.
+ *   Skipped (reported) without Chromium or (with an explicit opt-out) a built public/preview-runtime.
+ *   A missing public/preview-runtime fails the gate unless WB_ALLOW_NO_PREVIEW_RUNTIME=1.
  */
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
@@ -45,6 +46,29 @@ test("gate: the export template's node_modules is installed (WB_ALLOW_NO_TPL_DEP
   throw new Error(`s2-tier1 gate: ${help}`);
 });
 const HAS_RUNTIME = existsSync(join(RUNTIME_DIR, "preview.html"));
+const ALLOW_NO_PREVIEW_RUNTIME = process.env.WB_ALLOW_NO_PREVIEW_RUNTIME === "1";
+/** Named in the gate error so a missing runtime tells you exactly how to opt out. */
+const PREVIEW_RUNTIME_HELP =
+  "public/preview-runtime is missing: run `bun run build:preview-runtime`; to skip the preview-runtime tests on purpose set WB_ALLOW_NO_PREVIEW_RUNTIME=1";
+
+test("gate: public/preview-runtime is built (WB_ALLOW_NO_PREVIEW_RUNTIME=1 turns this into a reported skip)", () => {
+  if (HAS_RUNTIME) return;
+  if (ALLOW_NO_PREVIEW_RUNTIME) {
+    console.warn(`s2-tier1: SKIPPING the preview-runtime tests (WB_ALLOW_NO_PREVIEW_RUNTIME=1): ${PREVIEW_RUNTIME_HELP}`);
+    return;
+  }
+  throw new Error(`s2-tier1 gate: ${PREVIEW_RUNTIME_HELP}`);
+});
+
+test("S19: a missing public/preview-runtime fails loudly and names the opt-out (WB_ALLOW_NO_PREVIEW_RUNTIME=1)", () => {
+  const src = readFileSync(join(import.meta.dir, "s2-tier1.test.ts"), "utf8");
+  expect(src).toContain(PREVIEW_RUNTIME_HELP);
+  expect(src).toContain('throw new Error(`s2-tier1 gate: ${PREVIEW_RUNTIME_HELP}`)');
+  expect(src).not.toMatch(/test\("SKIP: needs headless Chromium, template node_modules and public\/preview-runtime"/);
+  expect(PREVIEW_RUNTIME_HELP).toContain("WB_ALLOW_NO_PREVIEW_RUNTIME=1");
+  expect(PREVIEW_RUNTIME_HELP).toContain("bun run build:preview-runtime");
+});
+
 
 describe("S2 protocol helpers", () => {
   test("payloadFromBundle puts assetUrls on the site object only when non-empty", () => {
@@ -196,9 +220,8 @@ const strip = (s: string) => s.replace(/ data-node-id="[^"]*"/g, "");
 describe("S2 parity: Tier 1 runtime vs built export (headless Chromium)", () => {
   const skip = !CHROME || !HAS_TPL_DEPS || !HAS_RUNTIME;
   if (skip) {
-    test("SKIP: needs headless Chromium, template node_modules and public/preview-runtime", () => {
-      console.warn(`SKIP S2 parity: chrome=${!!CHROME} tplDeps=${HAS_TPL_DEPS} runtime=${HAS_RUNTIME}`);
-    });
+    // Missing preview-runtime without WB_ALLOW_NO_PREVIEW_RUNTIME=1 is already a failing gate test
+    // above. Do not register a passing dummy skip. Chrome / template-deps have their own gates.
     return;
   }
   for (const [fx, name] of [

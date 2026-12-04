@@ -169,12 +169,25 @@ fn log_legacy_import(app_data_dir: &Path, msg: &str) {
 
 /// One file copy (injectable so tests can fail a copy midway).
 pub(crate) type CopyFile<'a> = &'a dyn Fn(&Path, &Path) -> std::io::Result<()>;
+/// Directory remove (injectable so tests can fail cleanup of a tmp we created).
+pub(crate) type RemoveDir<'a> = &'a dyn Fn(&Path) -> std::io::Result<()>;
 
-/// S5 import, in this order: marker, each folder (copied to `<name>.import-tmp`, then renamed), the DB files
+/// S5 import, in this order: marker, each folder (copied to a tmp path this run creates, then renamed), the DB files
 /// last (`-wal` / `-shm` before `lumen.db`, each through a temp file), marker removed. Anything already in the
 /// way (a fresh `lumen.db` the app opened after a failed attempt, an old folder) is renamed aside to
-/// `<name>.pre-import-<secs>`, never deleted. Only our own `.import-tmp` leftovers are removed.
+/// `<name>.pre-import-<secs>`, never deleted. A pre-existing `<name>.import-tmp` is not ours: it is left
+/// untouched and this run uses a free sibling path. On a folder copy/rename error, only the exact tmp
+/// path this run created is removed; if that cleanup fails, the original error is returned (cleanup is logged).
 pub(crate) fn import_legacy_from(legacy: &Path, app_data_dir: &Path, copy: CopyFile<'_>) -> Result<LegacyImport, String> {
+    import_legacy_from_ex(legacy, app_data_dir, copy, &|p| std::fs::remove_dir_all(p))
+}
+
+pub(crate) fn import_legacy_from_ex(
+    legacy: &Path,
+    app_data_dir: &Path,
+    copy: CopyFile<'_>,
+    remove_tmp: RemoveDir<'_>,
+) -> Result<LegacyImport, String> {
     let legacy_db = legacy.join("web_builder.db");
     if !legacy_db.is_file() {
         return Ok(LegacyImport::NothingToImport);
@@ -204,15 +217,20 @@ pub(crate) fn import_legacy_from(legacy: &Path, app_data_dir: &Path, copy: CopyF
             continue;
         }
         let to = app_data_dir.join(folder);
-        let tmp = app_data_dir.join(format!("{folder}.import-tmp"));
-        if tmp.exists() {
-            std::fs::remove_dir_all(&tmp).map_err(|e| io("remove", &tmp, e))?;
+        let tmp = fresh_import_tmp(app_data_dir, folder);
+        if let Err(e) = copy_dir_with(&from, &tmp, copy) {
+            let original = io("copy", &from, e);
+            remove_tmp_we_created(app_data_dir, &tmp, &original, remove_tmp);
+            return Err(original);
         }
-        copy_dir_with(&from, &tmp, copy).map_err(|e| io("copy", &from, e))?;
         if to.exists() {
             set_aside(&to, stamp)?;
         }
-        std::fs::rename(&tmp, &to).map_err(|e| io("rename", &tmp, e))?;
+        if let Err(e) = std::fs::rename(&tmp, &to) {
+            let original = io("rename", &tmp, e);
+            remove_tmp_we_created(app_data_dir, &tmp, &original, remove_tmp);
+            return Err(original);
+        }
     }
     let mut placed: Vec<PathBuf> = Vec::new();
     for suffix in ["-wal", "-shm", ""] {
@@ -237,6 +255,42 @@ pub(crate) fn import_legacy_from(legacy: &Path, app_data_dir: &Path, copy: CopyF
     }
     std::fs::remove_file(&pending).map_err(|e| io("remove", &pending, e))?;
     Ok(LegacyImport::Imported)
+}
+
+/// A tmp path that does not exist yet: `<folder>.import-tmp`, or `<folder>.import-tmp-N` if that name
+/// is already taken. Existence is checked one path at a time (no glob). The caller must only delete
+/// this exact path, and only if this run created it.
+fn fresh_import_tmp(app_data_dir: &Path, folder: &str) -> PathBuf {
+    let first = app_data_dir.join(format!("{folder}.import-tmp"));
+    if !first.exists() {
+        return first;
+    }
+    let mut n = 1u32;
+    loop {
+        let p = app_data_dir.join(format!("{folder}.import-tmp-{n}"));
+        if !p.exists() {
+            return p;
+        }
+        n = n.saturating_add(1);
+        if n == u32::MAX {
+            return p;
+        }
+    }
+}
+
+/// Remove the exact tmp directory this run created. Never a glob, never a path that already existed
+/// (those are never passed here). A cleanup error is logged; the original import error is kept.
+fn remove_tmp_we_created(app_data_dir: &Path, tmp: &Path, _original: &str, remove_tmp: RemoveDir<'_>) {
+    match remove_tmp(tmp) {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => {
+            log_legacy_import(
+                app_data_dir,
+                &format!("failed to remove {}: {e}", tmp.display()),
+            );
+        }
+    }
 }
 
 /// Rename `p` to `<name>.pre-import-<stamp>[-n]` next to it (never deletes).

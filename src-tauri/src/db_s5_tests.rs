@@ -55,6 +55,14 @@ fn plain_copy(from: &Path, to: &Path) -> std::io::Result<()> {
     std::fs::copy(from, to).map(|_| ())
 }
 
+fn leftover_import_tmp(app: &Path) -> Vec<String> {
+    std::fs::read_dir(app).unwrap().flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|n| n.contains(".import-tmp"))
+        .collect()
+}
+
+
 fn assert_complete(legacy: &Path, app: &Path) {
     assert_eq!(std::fs::read_to_string(app.join("lumen.db")).unwrap(), "DB");
     assert_eq!(std::fs::read_to_string(app.join("lumen.db-wal")).unwrap(), "WAL");
@@ -98,6 +106,8 @@ fn s5_failure_midway_is_reported_and_retried_next_launch() {
     assert!(err.contains("injected copy failure"), "{err}");
     assert!(!app.join("lumen.db").exists(), "lumen.db written although the import failed");
     assert!(app.join(LEGACY_IMPORT_PENDING).exists());
+    let left = leftover_import_tmp(&app);
+    assert!(left.is_empty(), "folder-copy error left tmp behind: {left:?}");
     // the app then starts anyway and opens a fresh, empty lumen.db (what open_db does)
     std::fs::write(app.join("lumen.db"), "FRESH").unwrap();
     // next launch: retried, and the fresh DB is kept aside, not deleted
@@ -171,4 +181,72 @@ fn s5_errors_are_logged_by_the_launch_entry_point() {
     let log = std::fs::read_to_string(app.join(LEGACY_IMPORT_LOG)).unwrap();
     assert!(log.contains("legacy import imported from "), "{log}");
     assert_complete(&legacy, &app);
+}
+
+
+/// S19 (FOLLOWUPS 99.6): a mid-folder copy must not leave this run's tmp behind.
+#[test]
+fn s19_folder_copy_error_leaves_no_import_tmp() {
+    let (_t, legacy, app) = setup();
+    let n = Cell::new(0);
+    let failing = |from: &Path, to: &Path| {
+        n.set(n.get() + 1);
+        if n.get() == 1 {
+            return Err(std::io::Error::other("injected copy failure"));
+        }
+        plain_copy(from, to)
+    };
+    let err = import_legacy_from(&legacy, &app, &failing).unwrap_err();
+    assert!(err.contains("injected copy failure"), "{err}");
+    assert!(!app.join("databases").exists(), "partial dest folder should not have been renamed in");
+    let left = leftover_import_tmp(&app);
+    assert!(left.is_empty(), "this run's tmp must be removed: {left:?}");
+}
+
+/// S19: a pre-existing `<name>.import-tmp` is not ours — it must survive a failed import.
+#[test]
+fn s19_preexisting_import_tmp_is_left_untouched() {
+    let (_t, legacy, app) = setup();
+    std::fs::create_dir_all(&app).unwrap();
+    let preexisting = app.join("databases.import-tmp");
+    std::fs::create_dir_all(&preexisting).unwrap();
+    std::fs::write(preexisting.join("marker.txt"), "KEEP").unwrap();
+    let n = Cell::new(0);
+    let failing = |from: &Path, to: &Path| {
+        n.set(n.get() + 1);
+        if n.get() == 1 {
+            return Err(std::io::Error::other("injected copy failure"));
+        }
+        plain_copy(from, to)
+    };
+    let err = import_legacy_from(&legacy, &app, &failing).unwrap_err();
+    assert!(err.contains("injected copy failure"), "{err}");
+    assert_eq!(std::fs::read_to_string(preexisting.join("marker.txt")).unwrap(), "KEEP");
+    assert!(preexisting.is_dir(), "pre-existing tmp was deleted");
+    // this run may have created a sibling tmp and must have removed that one
+    let left = leftover_import_tmp(&app);
+    assert_eq!(left, vec!["databases.import-tmp".to_string()], "{left:?}");
+}
+
+/// S19: if cleanup of this run's tmp fails, the original copy error is still the returned error.
+#[test]
+fn s19_cleanup_failure_keeps_the_original_error() {
+    let (_t, legacy, app) = setup();
+    let n = Cell::new(0);
+    let failing = |from: &Path, to: &Path| {
+        n.set(n.get() + 1);
+        if n.get() == 1 {
+            return Err(std::io::Error::other("injected copy failure"));
+        }
+        plain_copy(from, to)
+    };
+    let remove = |p: &Path| {
+        Err(std::io::Error::other(format!("injected cleanup failure for {}", p.display())))
+    };
+    let err = import_legacy_from_ex(&legacy, &app, &failing, &remove).unwrap_err();
+    assert!(err.contains("injected copy failure"), "original error lost: {err}");
+    assert!(!err.contains("injected cleanup failure"), "cleanup error replaced the original: {err}");
+    let log = std::fs::read_to_string(app.join(LEGACY_IMPORT_LOG)).unwrap();
+    assert!(log.contains("failed to remove "), "{log}");
+    assert!(log.contains("injected cleanup failure"), "{log}");
 }
