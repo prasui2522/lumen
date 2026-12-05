@@ -1,0 +1,864 @@
+{
+  "baseDefaults": {
+    "button": {
+      "backgroundColor": "#0ea5e9",
+      "borderRadius": 8.0,
+      "borderStyle": "none",
+      "borderWidth": 0.0,
+      "color": "#ffffff",
+      "display": "inline-block",
+      "fontSize": 16.0,
+      "fontWeight": 600,
+      "lineHeight": "1.25",
+      "margin": 0.0,
+      "padding": {
+        "b": 10.0,
+        "l": 16.0,
+        "r": 16.0,
+        "t": 10.0
+      },
+      "textAlign": "center"
+    },
+    "carousel": {
+      "display": "flex",
+      "width": "100%"
+    },
+    "checkbox": {
+      "color": "#0f172a",
+      "display": "flex",
+      "fontSize": 16.0,
+      "fontWeight": 400,
+      "margin": 0.0,
+      "padding": 0.0
+    },
+    "heading": {
+      "color": "#0f172a",
+      "display": "block",
+      "fontWeight": 700,
+      "lineHeight": "1.25",
+      "margin": {
+        "b": 8.0,
+        "l": 0.0,
+        "r": 0.0,
+        "t": 0.0
+      },
+      "padding": 0.0,
+      "textAlign": "left"
+    },
+    "page": {
+      "backgroundColor": "#ffffff",
+      "color": "#0f172a",
+      "display": "block",
+      "fontFamily": "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif",
+      "fontSize": 16.0,
+      "lineHeight": "1.5",
+      "margin": 0.0,
+      "minHeight": "100%",
+      "padding": 0.0,
+      "width": "100%"
+    },
+    "scrollArea": {
+      "display": "flex",
+      "overflow": "auto",
+      "width": "100%"
+    },
+    "spinner": {
+      "color": "#0f172a",
+      "display": "inline-block"
+    },
+    "switch": {
+      "color": "#0f172a",
+      "display": "flex",
+      "fontSize": 16.0,
+      "fontWeight": 400,
+      "margin": 0.0,
+      "padding": 0.0
+    },
+    "table": {
+      "color": "#0f172a",
+      "display": "block",
+      "fontSize": 16.0,
+      "fontWeight": 400,
+      "lineHeight": "1.5",
+      "margin": 0.0,
+      "padding": 0.0
+    },
+    "text": {
+      "color": "#334155",
+      "display": "block",
+      "fontSize": 16.0,
+      "fontWeight": 400,
+      "lineHeight": "1.6",
+      "margin": {
+        "b": 8.0,
+        "l": 0.0,
+        "r": 0.0,
+        "t": 0.0
+      },
+      "padding": 0.0,
+      "textAlign": "left"
+    }
+  },
+  "headingFontSizes": [
+    40.0,
+    32.0,
+    28.0,
+    24.0,
+    20.0,
+    18.0
+  ],
+  "meta": {
+    "lang": "th",
+    "title": "s23 multi-page"
+  },
+  "nodes": {
+    "b1": {
+      "id": "b1",
+      "props": {
+        "action": "link",
+        "href": "/two",
+        "label": "ไปหน้าสอง",
+        "type": "button"
+      },
+      "states": {
+        "active": {
+          "transform": {
+            "translateY": 3.0
+          }
+        },
+        "focusVisible": {
+          "boxShadow": [
+            {
+              "blur": 0.0,
+              "color": "#0077c2",
+              "spread": 3.0,
+              "x": 0.0,
+              "y": 0.0
+            }
+          ]
+        },
+        "hover": {
+          "backgroundColor": "#38bdf8",
+          "transform": {
+            "translateY": -1.0
+          }
+        }
+      },
+      "style": {
+        "backgroundColor": "#0f766e",
+        "color": "#ffffff",
+        "cursor": "pointer",
+        "padding": 12.0,
+        "transition": {
+          "delayMs": 0.0,
+          "durationMs": 150.0,
+          "easing": "ease-out",
+          "property": "paint"
+        }
+      },
+      "type": "button"
+    },
+    "bp1": {
+      "id": "bp1",
+      "motion": {
+        "entrance": {
+          "delayMs": 0,
+          "durationMs": 300,
+          "easing": "ease-out",
+          "preset": "scaleIn",
+          "trigger": "load"
+        }
+      },
+      "props": {
+        "content": "ปรับตามจอ",
+        "type": "text"
+      },
+      "style": {
+        "color": "#0f172a",
+        "fontSize": 20.0
+      },
+      "styleBreakpoints": {
+        "phone": {
+          "color": "#b00020",
+          "fontSize": 12.0
+        }
+      },
+      "type": "text"
+    },
+    "c1": {
+      "id": "c1",
+      "props": {
+        "children": [
+          "c1a",
+          "c1b"
+        ],
+        "type": "carousel"
+      },
+      "style": {},
+      "type": "carousel"
+    },
+    "c1a": {
+      "id": "c1a",
+      "motion": {
+        "entrance": {
+          "delayMs": 0,
+          "durationMs": 300,
+          "easing": "ease-out",
+          "preset": "slideUp",
+          "trigger": "load"
+        }
+      },
+      "props": {
+        "content": "สไลด์ 1",
+        "type": "text"
+      },
+      "style": {
+        "borderEffect": "led"
+      },
+      "type": "text"
+    },
+    "c1b": {
+      "id": "c1b",
+      "motion": {
+        "entrance": {
+          "delayMs": 0,
+          "durationMs": 300,
+          "easing": "ease-out",
+          "preset": "slideRight",
+          "trigger": "load"
+        }
+      },
+      "props": {
+        "content": "สไลด์ 2",
+        "type": "text"
+      },
+      "style": {},
+      "type": "text"
+    },
+    "h1": {
+      "id": "h1",
+      "motion": {
+        "entrance": {
+          "delayMs": 0,
+          "durationMs": 300,
+          "easing": "ease-out",
+          "preset": "fade",
+          "trigger": "load"
+        }
+      },
+      "props": {
+        "content": "หน้าแรก",
+        "level": 1,
+        "type": "heading"
+      },
+      "style": {},
+      "type": "heading"
+    },
+    "r1": {
+      "id": "r1",
+      "props": {
+        "children": [
+          "h1",
+          "b1",
+          "c1",
+          "sw1",
+          "sp1",
+          "bp1"
+        ],
+        "type": "page"
+      },
+      "style": {
+        "backgroundColor": "#f8fafc",
+        "padding": 16.0
+      },
+      "type": "page"
+    },
+    "sp1": {
+      "id": "sp1",
+      "props": {
+        "size": 24,
+        "type": "spinner"
+      },
+      "style": {},
+      "type": "spinner"
+    },
+    "sw1": {
+      "id": "sw1",
+      "props": {
+        "checked": true,
+        "label": "สวิตช์ 1",
+        "type": "switch"
+      },
+      "style": {},
+      "type": "switch"
+    }
+  },
+  "pages": [
+    {
+      "id": "home",
+      "name": "หน้าแรก",
+      "nodes": {
+        "b1": {
+          "id": "b1",
+          "props": {
+            "action": "link",
+            "href": "/two",
+            "label": "ไปหน้าสอง",
+            "type": "button"
+          },
+          "states": {
+            "active": {
+              "transform": {
+                "translateY": 3.0
+              }
+            },
+            "focusVisible": {
+              "boxShadow": [
+                {
+                  "blur": 0.0,
+                  "color": "#0077c2",
+                  "spread": 3.0,
+                  "x": 0.0,
+                  "y": 0.0
+                }
+              ]
+            },
+            "hover": {
+              "backgroundColor": "#38bdf8",
+              "transform": {
+                "translateY": -1.0
+              }
+            }
+          },
+          "style": {
+            "backgroundColor": "#0f766e",
+            "color": "#ffffff",
+            "cursor": "pointer",
+            "padding": 12.0,
+            "transition": {
+              "delayMs": 0.0,
+              "durationMs": 150.0,
+              "easing": "ease-out",
+              "property": "paint"
+            }
+          },
+          "type": "button"
+        },
+        "bp1": {
+          "id": "bp1",
+          "motion": {
+            "entrance": {
+              "delayMs": 0,
+              "durationMs": 300,
+              "easing": "ease-out",
+              "preset": "scaleIn",
+              "trigger": "load"
+            }
+          },
+          "props": {
+            "content": "ปรับตามจอ",
+            "type": "text"
+          },
+          "style": {
+            "color": "#0f172a",
+            "fontSize": 20.0
+          },
+          "styleBreakpoints": {
+            "phone": {
+              "color": "#b00020",
+              "fontSize": 12.0
+            }
+          },
+          "type": "text"
+        },
+        "c1": {
+          "id": "c1",
+          "props": {
+            "children": [
+              "c1a",
+              "c1b"
+            ],
+            "type": "carousel"
+          },
+          "style": {},
+          "type": "carousel"
+        },
+        "c1a": {
+          "id": "c1a",
+          "motion": {
+            "entrance": {
+              "delayMs": 0,
+              "durationMs": 300,
+              "easing": "ease-out",
+              "preset": "slideUp",
+              "trigger": "load"
+            }
+          },
+          "props": {
+            "content": "สไลด์ 1",
+            "type": "text"
+          },
+          "style": {
+            "borderEffect": "led"
+          },
+          "type": "text"
+        },
+        "c1b": {
+          "id": "c1b",
+          "motion": {
+            "entrance": {
+              "delayMs": 0,
+              "durationMs": 300,
+              "easing": "ease-out",
+              "preset": "slideRight",
+              "trigger": "load"
+            }
+          },
+          "props": {
+            "content": "สไลด์ 2",
+            "type": "text"
+          },
+          "style": {},
+          "type": "text"
+        },
+        "h1": {
+          "id": "h1",
+          "motion": {
+            "entrance": {
+              "delayMs": 0,
+              "durationMs": 300,
+              "easing": "ease-out",
+              "preset": "fade",
+              "trigger": "load"
+            }
+          },
+          "props": {
+            "content": "หน้าแรก",
+            "level": 1,
+            "type": "heading"
+          },
+          "style": {},
+          "type": "heading"
+        },
+        "r1": {
+          "id": "r1",
+          "props": {
+            "children": [
+              "h1",
+              "b1",
+              "c1",
+              "sw1",
+              "sp1",
+              "bp1"
+            ],
+            "type": "page"
+          },
+          "style": {
+            "backgroundColor": "#f8fafc",
+            "padding": 16.0
+          },
+          "type": "page"
+        },
+        "sp1": {
+          "id": "sp1",
+          "props": {
+            "size": 24,
+            "type": "spinner"
+          },
+          "style": {},
+          "type": "spinner"
+        },
+        "sw1": {
+          "id": "sw1",
+          "props": {
+            "checked": true,
+            "label": "สวิตช์ 1",
+            "type": "switch"
+          },
+          "style": {},
+          "type": "switch"
+        }
+      },
+      "path": "/",
+      "root": "r1"
+    },
+    {
+      "id": "two",
+      "name": "หน้าสอง",
+      "nodes": {
+        "b2": {
+          "id": "b2",
+          "motion": {
+            "entrance": {
+              "delayMs": 0,
+              "durationMs": 300,
+              "easing": "ease-out",
+              "preset": "slideDown",
+              "trigger": "view"
+            }
+          },
+          "props": {
+            "action": "link",
+            "href": "/three",
+            "label": "ไปหน้าสาม",
+            "type": "button"
+          },
+          "states": {
+            "active": {
+              "transform": {
+                "translateY": 3.0
+              }
+            },
+            "focusVisible": {
+              "boxShadow": [
+                {
+                  "blur": 0.0,
+                  "color": "#0077c2",
+                  "spread": 3.0,
+                  "x": 0.0,
+                  "y": 0.0
+                }
+              ]
+            },
+            "hover": {
+              "backgroundColor": "#38bdf8",
+              "transform": {
+                "translateY": -1.0
+              }
+            }
+          },
+          "style": {
+            "backgroundColor": "#0f766e",
+            "color": "#ffffff",
+            "cursor": "pointer",
+            "padding": 12.0,
+            "transition": {
+              "delayMs": 0.0,
+              "durationMs": 150.0,
+              "easing": "ease-out",
+              "property": "paint"
+            }
+          },
+          "type": "button"
+        },
+        "bp2": {
+          "id": "bp2",
+          "motion": {
+            "entrance": {
+              "delayMs": 0,
+              "durationMs": 300,
+              "easing": "ease-out",
+              "preset": "slideLeft",
+              "trigger": "load"
+            }
+          },
+          "props": {
+            "content": "ข้อความสอง",
+            "type": "text"
+          },
+          "style": {
+            "color": "#0f172a",
+            "fontSize": 18.0
+          },
+          "styleBreakpoints": {
+            "phone": {
+              "fontSize": 30.0
+            }
+          },
+          "type": "text"
+        },
+        "c2": {
+          "id": "c2",
+          "props": {
+            "children": [
+              "c2a"
+            ],
+            "type": "carousel"
+          },
+          "style": {},
+          "type": "carousel"
+        },
+        "c2a": {
+          "id": "c2a",
+          "motion": {
+            "entrance": {
+              "delayMs": 0,
+              "durationMs": 300,
+              "easing": "ease-out",
+              "preset": "fade",
+              "trigger": "load"
+            }
+          },
+          "props": {
+            "content": "สไลด์ 2-1",
+            "type": "text"
+          },
+          "style": {},
+          "type": "text"
+        },
+        "cb2": {
+          "id": "cb2",
+          "props": {
+            "checked": true,
+            "label": "ยอมรับ",
+            "type": "checkbox"
+          },
+          "style": {},
+          "type": "checkbox"
+        },
+        "r2": {
+          "id": "r2",
+          "props": {
+            "children": [
+              "c2",
+              "sw2",
+              "cb2",
+              "sa2",
+              "b2",
+              "bp2"
+            ],
+            "type": "page"
+          },
+          "style": {
+            "backgroundColor": "#f8fafc",
+            "padding": 16.0
+          },
+          "type": "page"
+        },
+        "sa2": {
+          "id": "sa2",
+          "props": {
+            "children": [
+              "sa2t"
+            ],
+            "orientation": "vertical",
+            "type": "scrollArea"
+          },
+          "style": {
+            "height": 60.0
+          },
+          "type": "scrollArea"
+        },
+        "sa2t": {
+          "id": "sa2t",
+          "motion": {
+            "entrance": {
+              "delayMs": 0,
+              "durationMs": 300,
+              "easing": "ease-out",
+              "preset": "slideUp",
+              "trigger": "load"
+            }
+          },
+          "props": {
+            "content": "บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว บรรทัดยาว ",
+            "type": "text"
+          },
+          "style": {
+            "borderEffect": "led"
+          },
+          "type": "text"
+        },
+        "sw2": {
+          "id": "sw2",
+          "props": {
+            "checked": false,
+            "label": "สวิตช์ 2",
+            "type": "switch"
+          },
+          "style": {},
+          "type": "switch"
+        }
+      },
+      "path": "/two",
+      "root": "r2"
+    },
+    {
+      "id": "three",
+      "name": "หน้าสาม",
+      "nodes": {
+        "b3": {
+          "id": "b3",
+          "motion": {
+            "entrance": {
+              "delayMs": 0,
+              "durationMs": 300,
+              "easing": "ease-out",
+              "preset": "slideDown",
+              "trigger": "load"
+            }
+          },
+          "props": {
+            "action": "link",
+            "href": "/",
+            "label": "กลับหน้าแรก",
+            "type": "button"
+          },
+          "states": {
+            "active": {
+              "transform": {
+                "translateY": 3.0
+              }
+            },
+            "focusVisible": {
+              "boxShadow": [
+                {
+                  "blur": 0.0,
+                  "color": "#0077c2",
+                  "spread": 3.0,
+                  "x": 0.0,
+                  "y": 0.0
+                }
+              ]
+            },
+            "hover": {
+              "backgroundColor": "#38bdf8",
+              "transform": {
+                "translateY": -1.0
+              }
+            }
+          },
+          "style": {
+            "backgroundColor": "#0f766e",
+            "color": "#ffffff",
+            "cursor": "pointer",
+            "padding": 12.0,
+            "transition": {
+              "delayMs": 0.0,
+              "durationMs": 150.0,
+              "easing": "ease-out",
+              "property": "paint"
+            }
+          },
+          "type": "button"
+        },
+        "c3": {
+          "id": "c3",
+          "props": {
+            "children": [
+              "c3a",
+              "c3b"
+            ],
+            "type": "carousel"
+          },
+          "style": {},
+          "type": "carousel"
+        },
+        "c3a": {
+          "id": "c3a",
+          "motion": {
+            "entrance": {
+              "delayMs": 0,
+              "durationMs": 300,
+              "easing": "ease-out",
+              "preset": "fade",
+              "trigger": "load"
+            }
+          },
+          "props": {
+            "content": "3-1",
+            "type": "text"
+          },
+          "style": {},
+          "type": "text"
+        },
+        "c3b": {
+          "id": "c3b",
+          "motion": {
+            "entrance": {
+              "delayMs": 0,
+              "durationMs": 300,
+              "easing": "ease-out",
+              "preset": "slideUp",
+              "trigger": "load"
+            }
+          },
+          "props": {
+            "content": "3-2",
+            "type": "text"
+          },
+          "style": {
+            "borderEffect": "led"
+          },
+          "type": "text"
+        },
+        "cb3": {
+          "id": "cb3",
+          "props": {
+            "checked": false,
+            "label": "รับข่าว",
+            "type": "checkbox"
+          },
+          "style": {},
+          "type": "checkbox"
+        },
+        "r3": {
+          "id": "r3",
+          "props": {
+            "children": [
+              "sp3",
+              "cb3",
+              "tb3",
+              "c3",
+              "sw3",
+              "b3"
+            ],
+            "type": "page"
+          },
+          "style": {
+            "backgroundColor": "#f8fafc",
+            "padding": 16.0
+          },
+          "type": "page"
+        },
+        "sp3": {
+          "id": "sp3",
+          "props": {
+            "size": 32,
+            "type": "spinner"
+          },
+          "style": {},
+          "type": "spinner"
+        },
+        "sw3": {
+          "id": "sw3",
+          "props": {
+            "checked": true,
+            "label": "สวิตช์ 3",
+            "type": "switch"
+          },
+          "style": {},
+          "type": "switch"
+        },
+        "tb3": {
+          "id": "tb3",
+          "props": {
+            "columns": [
+              "ก",
+              "ข"
+            ],
+            "headerRow": true,
+            "rows": [
+              [
+                "1",
+                "2"
+              ],
+              [
+                "3",
+                "4"
+              ]
+            ],
+            "striped": false,
+            "type": "table"
+          },
+          "style": {},
+          "type": "table"
+        }
+      },
+      "path": "/three",
+      "root": "r3"
+    }
+  ],
+  "root": "r1",
+  "version": 1
+}

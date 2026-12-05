@@ -124,17 +124,17 @@ const IPC_EN: Record<string, string> = {
     "Options: 1–50 unique values, each 1–63 characters",
   "ยังไม่ได้ตั้งค่าที่เก็บรีลีส (OWNER/REPO) — ดู docs/UPDATER.md":
     "Release repository is not set (OWNER/REPO) — see docs/UPDATER.md",
-  // S26: the Thai-first library.rs messages (Rust returns the Thai; English stays what library.rs used to return).
-  "สถานะของพรีเซ็ต (states) ต้องเป็นอ็อบเจกต์": "preset.states must be an object",
-  "เวอร์ชันรูปแบบพรีเซ็ต (formatVersion) ต้องเป็น 1": "preset.formatVersion must be 1",
-  "รหัสพรีเซ็ต (id) ไม่ถูกต้อง": "preset.id invalid",
-  "ชื่อพรีเซ็ต (name) ไม่ถูกต้อง": "preset.name invalid",
-  "หมวดของพรีเซ็ต (category) ไม่ถูกต้อง": "preset.category invalid",
-  "ยังไม่ได้ระบุชนิดองค์ประกอบที่พรีเซ็ตใช้ได้ (appliesTo)": "preset.appliesTo empty",
-  "ที่มาของพรีเซ็ต (source.kind) ไม่ถูกต้อง": "preset.source.kind invalid",
-  "รหัสไม่ถูกต้อง": "id invalid",
-  "ชื่อไม่ถูกต้อง": "name invalid",
-  "รหัสต้องตรงกับรหัสในพรีเซ็ต": "id must match preset.id",
+  // S26: the Thai-first library.rs messages (Rust returns the Thai; English is what library.rs used to return, first letter capitalised (S27: shown as a toast on its own)).
+  "สถานะของพรีเซ็ต (states) ต้องเป็นอ็อบเจกต์": "Preset.states must be an object",
+  "เวอร์ชันรูปแบบพรีเซ็ต (formatVersion) ต้องเป็น 1": "Preset.formatVersion must be 1",
+  "รหัสพรีเซ็ต (id) ไม่ถูกต้อง": "Preset.id invalid",
+  "ชื่อพรีเซ็ต (name) ไม่ถูกต้อง": "Preset.name invalid",
+  "หมวดของพรีเซ็ต (category) ไม่ถูกต้อง": "Preset.category invalid",
+  "ยังไม่ได้ระบุชนิดองค์ประกอบที่พรีเซ็ตใช้ได้ (appliesTo)": "Preset.appliesTo empty",
+  "ที่มาของพรีเซ็ต (source.kind) ไม่ถูกต้อง": "Preset.source.kind invalid",
+  "รหัสไม่ถูกต้อง": "Id invalid",
+  "ชื่อไม่ถูกต้อง": "Name invalid",
+  "รหัสต้องตรงกับรหัสในพรีเซ็ต": "Id must match preset.id",
   // S26: strings that used to stay Thai in English (assets.rs, commands.rs, sidecar.rs).
   "รองรับเฉพาะ jpeg, png, gif และ webp": "Only JPEG, PNG, GIF and WebP images are supported",
   "ไฟล์นี้สร้างจากข้อมูลหน้า — แก้ที่ผืนผ้าหรือ site.json":
@@ -227,28 +227,28 @@ export function phraseIpcError(locale: Locale, message: string): string {
   }
   // S26: Thai-first library.rs messages that carry a slot (the slot is passed through untouched).
   if ((hit = /^พรีเซ็ตมีสถานะที่ไม่รู้จัก: (.+)$/.exec(m))) {
-    return `preset.states.${hit[1]}: unknown state`;
+    return `Preset.states.${hit[1]}: unknown state`;
   }
   if ((hit = /^สถานะ (.+) ของพรีเซ็ตต้องเป็นอ็อบเจกต์$/.exec(m))) {
-    return `preset.states.${hit[1]} must be an object`;
+    return `Preset.states.${hit[1]} must be an object`;
   }
   if ((hit = /^สถานะ (.+) ใช้คีย์ (.+) ไม่ได้ \(คีย์เลย์เอาต์หรือคีย์ที่ไม่อนุญาต\)$/.exec(m))) {
-    return `preset.states.${hit[1]}.${hit[2]}: layout/disallowed key in states (${hit[2]})`;
+    return `Preset.states.${hit[1]}.${hit[2]}: layout/disallowed key in states (${hit[2]})`;
   }
   if ((hit = /^ไฟล์ JSON ของพรีเซ็ตใหญ่เกิน (\d+) ไบต์$/.exec(m))) {
-    return `preset json exceeds ${hit[1]} bytes`;
+    return `Preset json exceeds ${hit[1]} bytes`;
   }
   if ((hit = /^อ่าน JSON ของพรีเซ็ตไม่ได้: (.+)$/.exec(m))) {
-    return `preset json: ${hit[1]}`;
+    return `Preset json: ${hit[1]}`;
   }
   if ((hit = /^รูปแบบพรีเซ็ตไม่ถูกต้อง: (.+)$/.exec(m))) {
-    return `preset shape: ${hit[1]}`;
+    return `Preset shape: ${hit[1]}`;
   }
   if ((hit = /^ไม่รองรับคลังประเภท (.+)$/.exec(m))) {
-    return `unsupported library kind: ${hit[1]}`;
+    return `Unsupported library kind: ${hit[1]}`;
   }
   if ((hit = /^คลังเต็ม \(สูงสุด (\d+) รายการ\) ลบรายการที่ไม่ใช้ก่อนแล้วลองใหม่$/.exec(m))) {
-    return `library full (max ${hit[1]} rows), remove unused items and try again`;
+    return `Library full (max ${hit[1]} rows), remove unused items and try again`;
   }
   if ((hit = /^(.+): (.+)$/.exec(m))) {
     const left = hit[1]!;

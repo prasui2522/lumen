@@ -149,7 +149,7 @@ fn build(doc: &PageDocument, opts: &CompileOptions) -> Result<(String, String), 
         state_css: String::new(),
         state_reduced: String::new(),
         state_forced: String::new(),
-        motion_keyframes: String::new(),
+        motion_keyframes: Vec::new(),
         motion_presets_emitted: HashSet::new(),
         motion_css: String::new(),
         fx_fallback: String::new(),
@@ -210,8 +210,9 @@ pub fn style_css(doc: &PageDocument, opts: &CompileOptions) -> Result<String, St
 /// S23 (FOLLOWUPS 93.3): `style_css` for one page of a multi-page `site.css`. The per-type shared rules (state
 /// `:focus-visible`, `@keyframes`, `prefers-reduced-motion`, `forced-colors` at-rules, from `type_gen_rules`) are the
 /// same text on every page that uses the type, so a page skips the ones in `emitted` (an earlier page already
-/// wrote them) and adds its own to it. Everything else (hook base, node state rules, entrance motion, breakpoint
-/// blocks, fx fallbacks) is page-scoped and stays. An empty `emitted` gives exactly `style_css`.
+/// wrote them) and adds its own to it. S27: the entrance `@keyframes wb-in-*` and the led border's `@property` +
+/// `@keyframes wb-led` are shared the same way (keyed `wb-in-<preset>` / `wb-led`). Everything else (hook base, node
+/// state rules, the animation rules that use the keyframes, breakpoint blocks, fx fallbacks) is page-scoped and stays. An empty `emitted` gives exactly `style_css`.
 pub fn style_css_dedup(doc: &PageDocument, opts: &CompileOptions, emitted: &mut HashSet<&'static str>) -> Result<String, String> {
     let root = doc.nodes.get(&doc.root).ok_or_else(|| "ไม่พบโหนดราก (root)".to_string())?;
     if root.node_type != NodeType::Page {
@@ -242,7 +243,7 @@ pub fn style_css_dedup(doc: &PageDocument, opts: &CompileOptions, emitted: &mut 
         state_css: String::new(),
         state_reduced: String::new(),
         state_forced: String::new(),
-        motion_keyframes: String::new(),
+        motion_keyframes: Vec::new(),
         motion_presets_emitted: HashSet::new(),
         motion_css: String::new(),
         fx_fallback: String::new(),
@@ -290,7 +291,7 @@ pub fn markup_kind_types(doc: &PageDocument, opts: &CompileOptions) -> Result<BT
         state_css: String::new(),
         state_reduced: String::new(),
         state_forced: String::new(),
-        motion_keyframes: String::new(),
+        motion_keyframes: Vec::new(),
         motion_presets_emitted: HashSet::new(),
         motion_css: String::new(),
         fx_fallback: String::new(),
@@ -315,11 +316,14 @@ pub fn markup_kinds_css(used: &BTreeSet<u8>) -> String {
 impl Compiler<'_> {
     /// S23: every per-type shared rule this page's used types would emit (whether or not it was skipped).
     fn shared_rules(&self) -> Vec<&'static str> {
-        ALL_TYPES
+        let mut out: Vec<&'static str> = ALL_TYPES
             .iter()
             .filter(|t| self.used_types.contains(&(**t as u8)))
             .flat_map(|t| type_gen_rules(*t).iter().map(String::as_str))
-            .collect()
+            .collect();
+        // S27: the entrance / led `@keyframes` this page used, by their fixed key.
+        out.extend(self.motion_keyframes.iter().map(|(k, _)| *k));
+        out
     }
 
     /// §7.2 order: hook base restatements → type look rules → **node state rules** → `@keyframes` →
@@ -366,7 +370,12 @@ impl Compiler<'_> {
         css.push_str(&self.state_css);
         css.push_str(&keyframes);
         // E2: entrance `@keyframes` (deduped by preset).
-        css.push_str(&self.motion_keyframes);
+        // S27: an earlier page of the same site.css already wrote this keyframes rule (same name, same body).
+        for (key, rule) in &self.motion_keyframes {
+            if !skip.contains(key) {
+                css.push_str(rule);
+            }
+        }
         // A1: entrance animation rules (hook selectors) right after their keyframes.
         css.push_str(&self.motion_css);
         if !self.bp_tablet.is_empty() {
@@ -1595,6 +1604,20 @@ fn motion_keyframe_name(preset: &str) -> String {
     format!("wb-in-{preset}")
 }
 
+/// S27: the fixed key under which a page records an entrance preset's `@keyframes` in the shared `emitted` set
+/// (the set holds `&'static str`; the preset list is closed, see `motion_preset_ok`). Same string as the keyframe name.
+fn motion_keyframe_key(preset: &str) -> Option<&'static str> {
+    Some(match preset {
+        "fade" => "wb-in-fade",
+        "slideUp" => "wb-in-slideUp",
+        "slideDown" => "wb-in-slideDown",
+        "slideLeft" => "wb-in-slideLeft",
+        "slideRight" => "wb-in-slideRight",
+        "scaleIn" => "wb-in-scaleIn",
+        _ => return None,
+    })
+}
+
 /// Keyframe body (`from{…}to{…}`) for an entrance preset. Transform/opacity only.
 fn motion_keyframe_body(preset: &str) -> Option<&'static str> {
     Some(match preset {
@@ -2353,7 +2376,9 @@ struct Compiler<'a> {
     /// B7.2 §7.3: per-node `forced-colors` fallbacks for state rings (focus-visible + box-shadow).
     state_forced: String,
     /// E2: `@keyframes wb-in-*` for entrance presets used on this page (deduped).
-    motion_keyframes: String,
+    /// E2: `(emitted-set key, rule)` per entrance preset / led border used on this page. The key (`wb-in-fade`,
+    /// `wb-led`, …) is what a multi-page `site.css` records in the shared `emitted` set (S27).
+    motion_keyframes: Vec<(&'static str, String)>,
     /// E2: presets already emitted into `motion_keyframes`.
     motion_presets_emitted: HashSet<String>,
     /// A1 (audit High 2): per-node entrance `animation` rules on the node's hook (shared block, so Vite /
@@ -2699,9 +2724,10 @@ impl<'a> Compiler<'a> {
         }
         if eff.border_effect.as_deref() == Some("led") {
             if self.motion_presets_emitted.insert("led".into()) {
-                self.motion_keyframes.push_str(
-                    "@property --wb-angle{syntax:\"<angle>\";inherits:false;initial-value:0deg}@keyframes wb-led{to{--wb-angle:360deg}}",
-                );
+                self.motion_keyframes.push((
+                    "wb-led",
+                    "@property --wb-angle{syntax:\"<angle>\";inherits:false;initial-value:0deg}@keyframes wb-led{to{--wb-angle:360deg}}".to_string(),
+                ));
             }
             self.node_css.push_str(&format!(
                 ".{class}{{position:relative}}.{class}::after{{content:\"\";position:absolute;inset:0;border-radius:inherit;padding:1.5px;pointer-events:none;background:conic-gradient(from var(--wb-angle),transparent 0 62%,currentColor 82%,transparent 100%);mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;animation:wb-led 2.8s linear infinite}}"
@@ -2789,9 +2815,8 @@ impl<'a> Compiler<'a> {
         let preset = e.preset.as_str();
         let kf = motion_keyframe_name(preset);
         if self.motion_presets_emitted.insert(preset.to_string()) {
-            if let Some(body) = motion_keyframe_body(preset) {
-                self.motion_keyframes
-                    .push_str(&format!("@keyframes {kf}{{{body}}}"));
+            if let (Some(body), Some(key)) = (motion_keyframe_body(preset), motion_keyframe_key(preset)) {
+                self.motion_keyframes.push((key, format!("@keyframes {kf}{{{body}}}")));
             }
         }
         let ease = transition_easing(&e.easing).unwrap_or_else(|| "ease-out".into());
@@ -4465,6 +4490,10 @@ mod b0_tests;
 #[cfg(test)]
 #[path = "compiler_s23_tests.rs"]
 mod s23_tests;
+
+#[cfg(test)]
+#[path = "compiler_s27_tests.rs"]
+mod s27_tests;
 
 #[cfg(test)]
 #[path = "compiler_b1_tests.rs"]

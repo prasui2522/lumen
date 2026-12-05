@@ -25,7 +25,7 @@ const CASES = [
   {
     id: "preset-error",
     th: "คลังเต็ม (สูงสุด 200 รายการ) ลบรายการที่ไม่ใช้ก่อนแล้วลองใหม่",
-    en: "library full (max 200 rows), remove unused items and try again",
+    en: "Library full (max 200 rows), remove unused items and try again",
   },
 ];
 

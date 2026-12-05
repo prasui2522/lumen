@@ -141,6 +141,9 @@ const LIB: [string, string, string][] = [
   ],
 ];
 
+/** S27: these messages are toasted on their own, so the English map starts with a capital. */
+const up = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
 describe("S26-C: TH-first library.rs messages", () => {
   test("18 rows; each Thai template is in library.rs and the old English is gone from it", () => {
     expect(LIB.length).toBe(18);
@@ -158,7 +161,7 @@ describe("S26-C: TH-first library.rs messages", () => {
   for (const [tpl, thText, enText] of LIB) {
     test(`${tpl}: TH byte-identical, EN is what library.rs used to return`, () => {
       expect(th(thText)).toBe(thText);
-      expect(en(thText)).toBe(enText);
+      expect(en(thText)).toBe(up(enText));
     });
   }
 
@@ -175,12 +178,12 @@ describe("S26-C: TH-first library.rs messages", () => {
     for (const [mk, mkEn, values] of slots) {
       for (const v of values) {
         expect(th(mk(v))).toBe(mk(v));
-        expect(en(mk(v))).toBe(mkEn(v));
+        expect(en(mk(v))).toBe(up(mkEn(v)));
       }
     }
     // the state name and the key travel together in row 4
     const row4 = (name: string, key: string) => `สถานะ ${name} ใช้คีย์ ${key} ไม่ได้ (คีย์เลย์เอาต์หรือคีย์ที่ไม่อนุญาต)`;
-    expect(en(row4("focusVisible", "padding"))).toBe("preset.states.focusVisible.padding: layout/disallowed key in states (padding)");
+    expect(en(row4("focusVisible", "padding"))).toBe("Preset.states.focusVisible.padding: layout/disallowed key in states (padding)");
     expect(th(row4("focusVisible", "padding"))).toBe(row4("focusVisible", "padding"));
   });
 
