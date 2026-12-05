@@ -197,13 +197,22 @@ fn build(doc: &PageDocument, opts: &CompileOptions) -> Result<(String, String), 
     }
     css.push_str(&c.node_css);
     // B0: everything after the node rules comes from the ONE shared generator (§9.B P1).
-    css.push_str(&c.style_block());
+    css.push_str(&c.style_block(&HashSet::new()));
     Ok((css, c.body))
 }
 
 /// B0 (§9.B B-prelude P1): the shared style-CSS generator. The block `compile_export` / Preview append after the
 /// node rules, and that the Vite export writes (byte for byte, per page) into `src/styles/site.css`.
 pub fn style_css(doc: &PageDocument, opts: &CompileOptions) -> Result<String, String> {
+    style_css_dedup(doc, opts, &mut HashSet::new())
+}
+
+/// S23 (FOLLOWUPS 93.3): `style_css` for one page of a multi-page `site.css`. The per-type shared rules (state
+/// `:focus-visible`, `@keyframes`, `prefers-reduced-motion`, `forced-colors` at-rules, from `type_gen_rules`) are the
+/// same text on every page that uses the type, so a page skips the ones in `emitted` (an earlier page already
+/// wrote them) and adds its own to it. Everything else (hook base, node state rules, entrance motion, breakpoint
+/// blocks, fx fallbacks) is page-scoped and stays. An empty `emitted` gives exactly `style_css`.
+pub fn style_css_dedup(doc: &PageDocument, opts: &CompileOptions, emitted: &mut HashSet<&'static str>) -> Result<String, String> {
     let root = doc.nodes.get(&doc.root).ok_or_else(|| "ไม่พบโหนดราก (root)".to_string())?;
     if root.node_type != NodeType::Page {
         return Err("โหนดรากต้องเป็นหน้า (page)".into());
@@ -240,7 +249,9 @@ pub fn style_css(doc: &PageDocument, opts: &CompileOptions) -> Result<String, St
         relax_row_width: false,
     };
     c.render(&doc.root, 0, false);
-    Ok(c.style_block())
+    let css = c.style_block(emitted);
+    emitted.extend(c.shared_rules());
+    Ok(css)
 }
 
 /// B0.1 item 1: kinds the Vite template draws with the static export's own markup (`.t-switch` track and thumb,
@@ -302,11 +313,20 @@ pub fn markup_kinds_css(used: &BTreeSet<u8>) -> String {
 }
 
 impl Compiler<'_> {
+    /// S23: every per-type shared rule this page's used types would emit (whether or not it was skipped).
+    fn shared_rules(&self) -> Vec<&'static str> {
+        ALL_TYPES
+            .iter()
+            .filter(|t| self.used_types.contains(&(**t as u8)))
+            .flat_map(|t| type_gen_rules(*t).iter().map(String::as_str))
+            .collect()
+    }
+
     /// §7.2 order: hook base restatements → type look rules → **node state rules** → `@keyframes` →
     /// breakpoint blocks (tablet, phone, fold-open: a narrower width query wins over tablet; fold-open
     /// wins only when the segments query matches, because it is last; no width stand-in) → other
     /// at-rules (`@supports`) → `@media (prefers-reduced-motion: reduce)` → `@media (forced-colors: active)`.
-    fn style_block(&self) -> String {
+    fn style_block(&self, skip: &HashSet<&'static str>) -> String {
         let mut state = String::new();
         let mut keyframes = String::new();
         let mut other_at = String::new();
@@ -317,6 +337,10 @@ impl Compiler<'_> {
                 continue;
             }
             for r in type_gen_rules(t) {
+                // S23: an earlier page of the same site.css already emitted this exact rule.
+                if skip.contains(r.as_str()) {
+                    continue;
+                }
                 let bucket = if r.starts_with("@keyframes") {
                     &mut keyframes
                 } else if r.starts_with("@media (prefers-reduced-motion") {
@@ -4437,6 +4461,10 @@ mod f2_tests;
 #[cfg(test)]
 #[path = "compiler_b0_tests.rs"]
 mod b0_tests;
+
+#[cfg(test)]
+#[path = "compiler_s23_tests.rs"]
+mod s23_tests;
 
 #[cfg(test)]
 #[path = "compiler_b1_tests.rs"]

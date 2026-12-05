@@ -646,8 +646,12 @@ fn zip_put(zw: &mut ZipWriter<Cursor<Vec<u8>>>, name: &str, bytes: &[u8]) -> Res
 
 /// B0 (§9.B B-prelude P1): `src/styles/site.css` = the shared generator's block (`compiler::style_css`) for each
 /// exported page, in page order. A one-page site gets exactly the bytes its static `styles.css` ends with.
+/// S23 (FOLLOWUPS 93.3): the per-type shared rules (state, `@keyframes`, reduced-motion, forced-colors) are written
+/// once, by the first page that uses the type (`compiler::style_css_dedup`); later pages leave them out. Every
+/// page's own rules keep their place, so the output is the old per-page output minus the repeated rules.
 pub fn build_site_css(doc: &PageDocument, opts: &CompileOptions) -> Result<String, String> {
     let mut out = String::new();
+    let mut emitted = std::collections::HashSet::new();
     for page in pages_for_export(doc) {
         let pdoc = PageDocument {
             version: doc.version,
@@ -659,7 +663,7 @@ pub fn build_site_css(doc: &PageDocument, opts: &CompileOptions) -> Result<Strin
         // B0.2 item 3: scope by the real ProjectPage.id (not the root node id).
         let mut o = opts.clone();
         o.page_id = Some(page.id.clone());
-        out.push_str(&crate::compiler::style_css(&pdoc, &o)?);
+        out.push_str(&crate::compiler::style_css_dedup(&pdoc, &o, &mut emitted)?);
     }
     out.push('\n');
     if dark_mode_auto(doc) {
