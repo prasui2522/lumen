@@ -123,6 +123,10 @@ const ShadowSubGroup = lazyNamed(() =>
 const GradientSubGroup = lazyNamed(() =>
   import("@/components/editor/effects-panels").then((m) => m.GradientSubGroup),
 );
+/** S21.1: the gradient-ink hint under the background colour (lazy: the predicate stays out of the initial chunk). */
+const GradientInkHint = lazyNamed(() =>
+  import("@/components/editor/effects-panels").then((m) => m.GradientInkHint),
+);
 const TransformSubGroup = lazyNamed(() =>
   import("@/components/editor/effects-panels").then((m) => m.TransformSubGroup),
 );
@@ -2287,7 +2291,7 @@ function ColorRowInner(props: FieldProps) {
     muted: !overridden,
     onCommit: (v) => write(field, node.id, v, props.segment, props.editState),
   });
-  return (
+  const row = (
     <FieldRow
       id={id}
       label={field.label}
@@ -2299,5 +2303,16 @@ function ColorRowInner(props: FieldProps) {
     >
       {control}
     </FieldRow>
+  );
+  const isBg = field.target === "style" && field.key === "backgroundColor";
+  // Load the lazy hint only for a node whose saved gradient could warn (2+ stops); it decides the rest.
+  if (!isBg || (node.style?.backgroundGradient?.stops?.length ?? 0) < 2) return row;
+  return (
+    <>
+      {row}
+      <Suspense fallback={null}>
+        <GradientInkHint nodeId={node.id} />
+      </Suspense>
+    </>
   );
 }

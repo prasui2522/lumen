@@ -1,0 +1,506 @@
+{
+ "_doc": "S21 #3 parity fixture: src/lib/gradient-ink.ts and compiler_s21_tests.rs (a13_ink_fails) must both give `warn`. `under` is the colour behind the surface: white as in compile(), or unknown.",
+ "cases": [
+  {
+   "name": "safe-light: white to slate-100 (the light link passes)",
+   "stops": [
+    "#ffffff",
+    "#f1f5f9"
+   ],
+   "under": "white",
+   "warn": false
+  },
+  {
+   "name": "safe-dark: slate-900 to slate-800 (the dark link passes)",
+   "stops": [
+    "#0f172a",
+    "#1e293b"
+   ],
+   "under": "white",
+   "warn": false
+  },
+  {
+   "name": "full-range: black to white (no single ink)",
+   "stops": [
+    "#000000",
+    "#ffffff"
+   ],
+   "under": "white",
+   "warn": true
+  },
+  {
+   "name": "the two link blues as stops",
+   "stops": [
+    "#38bdf8",
+    "#0369a1"
+   ],
+   "under": "white",
+   "warn": true
+  },
+  {
+   "name": "mid-grey in the black band: black passes",
+   "stops": [
+    "#808080",
+    "#808080"
+   ],
+   "under": "white",
+   "warn": false
+  },
+  {
+   "name": "transparent-to-white over a slate-900 background",
+   "bg": "#0f172a",
+   "stops": [
+    "#00000000",
+    "#ffffffff"
+   ],
+   "under": "white",
+   "warn": true
+  },
+  {
+   "name": "token background: unknown, no verdict",
+   "bg": "var(--bg)",
+   "stops": [
+    "#000000",
+    "#ffffff"
+   ],
+   "under": "white",
+   "warn": false
+  },
+  {
+   "name": "translucent stop over an unknown colour: no verdict",
+   "stops": [
+    "#00000080",
+    "#ffffffff"
+   ],
+   "under": "unknown",
+   "warn": false
+  },
+  {
+   "name": "only one usable stop: not a gradient",
+   "stops": [
+    "#000000",
+    "red"
+   ],
+   "under": "white",
+   "warn": false
+  },
+  {
+   "name": "a ninth stop is not looked at (the export keeps 8)",
+   "stops": [
+    "#ffffff",
+    "#ffffff",
+    "#ffffff",
+    "#ffffff",
+    "#ffffff",
+    "#ffffff",
+    "#ffffff",
+    "#ffffff",
+    "#000000"
+   ],
+   "under": "white",
+   "warn": false
+  },
+  {
+   "name": "currentColor stop: unknown, no verdict",
+   "stops": [
+    "#ffffff",
+    "currentColor"
+   ],
+   "under": "white",
+   "warn": false
+  },
+  {
+   "name": "#rgba stops: black to white",
+   "stops": [
+    "#000f",
+    "#ffff"
+   ],
+   "under": "white",
+   "warn": true
+  },
+  {
+   "name": "white-to-white with a mid-grey background that is hidden by opaque stops",
+   "bg": "#808080",
+   "stops": [
+    "#ffffff",
+    "#f8fafc"
+   ],
+   "under": "white",
+   "warn": false
+  }
+ ],
+ "docs": [
+  {
+   "name": "page root with a full-range gradient",
+   "doc": {
+    "version": 4,
+    "meta": {
+     "title": "s21",
+     "lang": "th",
+     "defaultColors": "a13"
+    },
+    "root": "r",
+    "nodes": {
+     "r": {
+      "id": "r",
+      "type": "page",
+      "props": {
+       "type": "page",
+       "children": [
+        "t"
+       ]
+      },
+      "style": {
+       "backgroundGradient": {
+        "kind": "linear",
+        "stops": [
+         {
+          "color": "#000000",
+          "at": 0
+         },
+         {
+          "color": "#ffffff",
+          "at": 100
+         }
+        ]
+       }
+      }
+     },
+     "t": {
+      "id": "t",
+      "type": "text",
+      "props": {
+       "type": "text",
+       "content": "x"
+      },
+      "style": {}
+     }
+    }
+   },
+   "warn": [
+    "r"
+   ]
+  },
+  {
+   "name": "same document, not an a13 project",
+   "doc": {
+    "version": 4,
+    "meta": {
+     "title": "s21",
+     "lang": "th"
+    },
+    "root": "r",
+    "nodes": {
+     "r": {
+      "id": "r",
+      "type": "page",
+      "props": {
+       "type": "page",
+       "children": [
+        "t"
+       ]
+      },
+      "style": {
+       "backgroundGradient": {
+        "kind": "linear",
+        "stops": [
+         {
+          "color": "#000000",
+          "at": 0
+         },
+         {
+          "color": "#ffffff",
+          "at": 100
+         }
+        ]
+       }
+      }
+     },
+     "t": {
+      "id": "t",
+      "type": "text",
+      "props": {
+       "type": "text",
+       "content": "x"
+      },
+      "style": {}
+     }
+    }
+   },
+   "warn": []
+  },
+  {
+   "name": "container with children warns; a leaf with the same gradient does not",
+   "doc": {
+    "version": 4,
+    "meta": {
+     "title": "s21",
+     "lang": "th",
+     "defaultColors": "a13"
+    },
+    "root": "r",
+    "nodes": {
+     "r": {
+      "id": "r",
+      "type": "page",
+      "props": {
+       "type": "page",
+       "children": [
+        "box",
+        "leaf"
+       ]
+      },
+      "style": {}
+     },
+     "box": {
+      "id": "box",
+      "type": "container",
+      "props": {
+       "type": "container",
+       "children": [
+        "t"
+       ]
+      },
+      "style": {
+       "backgroundGradient": {
+        "kind": "linear",
+        "stops": [
+         {
+          "color": "#000000",
+          "at": 0
+         },
+         {
+          "color": "#ffffff",
+          "at": 100
+         }
+        ]
+       }
+      }
+     },
+     "leaf": {
+      "id": "leaf",
+      "type": "text",
+      "props": {
+       "type": "text",
+       "content": "x"
+      },
+      "style": {
+       "backgroundGradient": {
+        "kind": "linear",
+        "stops": [
+         {
+          "color": "#000000",
+          "at": 0
+         },
+         {
+          "color": "#ffffff",
+          "at": 100
+         }
+        ]
+       }
+      }
+     },
+     "t": {
+      "id": "t",
+      "type": "text",
+      "props": {
+       "type": "text",
+       "content": "x"
+      },
+      "style": {}
+     }
+    }
+   },
+   "warn": [
+    "box"
+   ]
+  },
+  {
+   "name": "safe gradient on the page: no warning",
+   "doc": {
+    "version": 4,
+    "meta": {
+     "title": "s21",
+     "lang": "th",
+     "defaultColors": "a13"
+    },
+    "root": "r",
+    "nodes": {
+     "r": {
+      "id": "r",
+      "type": "page",
+      "props": {
+       "type": "page",
+       "children": [
+        "t"
+       ]
+      },
+      "style": {
+       "backgroundGradient": {
+        "kind": "linear",
+        "stops": [
+         {
+          "color": "#ffffff",
+          "at": 0
+         },
+         {
+          "color": "#e2e8f0",
+          "at": 100
+         }
+        ]
+       }
+      }
+     },
+     "t": {
+      "id": "t",
+      "type": "text",
+      "props": {
+       "type": "text",
+       "content": "x"
+      },
+      "style": {}
+     }
+    }
+   },
+   "warn": []
+  },
+  {
+   "name": "translucent child gradient composited over the page's worst stop",
+   "doc": {
+    "version": 4,
+    "meta": {
+     "title": "s21",
+     "lang": "th",
+     "defaultColors": "a13"
+    },
+    "root": "r",
+    "nodes": {
+     "r": {
+      "id": "r",
+      "type": "page",
+      "props": {
+       "type": "page",
+       "children": [
+        "box"
+       ]
+      },
+      "style": {
+       "backgroundGradient": {
+        "kind": "linear",
+        "stops": [
+         {
+          "color": "#0f172a",
+          "at": 0
+         },
+         {
+          "color": "#1e293b",
+          "at": 100
+         }
+        ]
+       }
+      }
+     },
+     "box": {
+      "id": "box",
+      "type": "container",
+      "props": {
+       "type": "container",
+       "children": [
+        "t"
+       ]
+      },
+      "style": {
+       "backgroundGradient": {
+        "kind": "linear",
+        "stops": [
+         {
+          "color": "#ffffff00",
+          "at": 0
+         },
+         {
+          "color": "#ffffff80",
+          "at": 100
+         }
+        ]
+       }
+      }
+     },
+     "t": {
+      "id": "t",
+      "type": "text",
+      "props": {
+       "type": "text",
+       "content": "x"
+      },
+      "style": {}
+     }
+    }
+   },
+   "warn": [
+    "box"
+   ]
+  },
+  {
+   "name": "a token page background makes the colour behind unknown",
+   "doc": {
+    "version": 4,
+    "meta": {
+     "title": "s21",
+     "lang": "th",
+     "defaultColors": "a13"
+    },
+    "root": "r",
+    "nodes": {
+     "r": {
+      "id": "r",
+      "type": "page",
+      "props": {
+       "type": "page",
+       "children": [
+        "box"
+       ]
+      },
+      "style": {
+       "backgroundColor": "var(--bg)"
+      }
+     },
+     "box": {
+      "id": "box",
+      "type": "container",
+      "props": {
+       "type": "container",
+       "children": [
+        "t"
+       ]
+      },
+      "style": {
+       "backgroundGradient": {
+        "kind": "linear",
+        "stops": [
+         {
+          "color": "#00000080",
+          "at": 0
+         },
+         {
+          "color": "#ffffff80",
+          "at": 100
+         }
+        ]
+       }
+      }
+     },
+     "t": {
+      "id": "t",
+      "type": "text",
+      "props": {
+       "type": "text",
+       "content": "x"
+      },
+      "style": {}
+     }
+    }
+   },
+   "warn": []
+  }
+ ]
+}

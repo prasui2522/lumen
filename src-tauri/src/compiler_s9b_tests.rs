@@ -270,11 +270,12 @@ fn s9b1_legacy_export_is_byte_identical_to_a291af5() {
     // S9c: the shared template gained `data-wb-tone` (render-node.tsx, site-types.ts); every zip carries the template,
     // so those two entries (and so the whole-zip hash) follow it. Every other entry, the generated files included,
     // is byte-identical to a291af5 / 6a0c598, and the two template entries are exactly the template files.
-    let template = ["src/lib/render-node.tsx", "src/lib/site-types.ts", "<zip>"];
+    // S21.1: the template's src/index.css gained the 60% placeholder rule (Designer L4), so it follows the template too.
+    let template = ["src/lib/render-node.tsx", "src/lib/site-types.ts", "src/index.css", "<zip>"];
     let keep = |m: &str| m.lines().filter(|l| !template.iter().any(|t| l.ends_with(&format!("  {t}")))).map(String::from).collect::<Vec<_>>();
     assert_eq!(keep(&zip_manifest(&zip)), keep(&want));
     assert_eq!(zip_manifest(&zip).lines().count(), want.lines().count());
-    for t in &template[..2] {
+    for t in &template[..3] {
         let on_disk = std::fs::read_to_string(format!("{}/../export-templates/vite-react/{t}", env!("CARGO_MANIFEST_DIR"))).unwrap();
         assert_eq!(zip_entry(&zip, t), on_disk);
     }

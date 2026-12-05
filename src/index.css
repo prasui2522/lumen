@@ -359,3 +359,12 @@
     outline-color: Highlight;
   }
 }
+
+/* S21.1 (Designer L4): placeholder = text colour at 60%, not Tailwind's 50% (3.41:1 for #0f172a on white); 60% is the
+   lowest whole percentage at >= 4.5:1 as Chromium renders it (4.69:1; 59% is 4.49:1). Same value as the static export (compiler.rs PREFLIGHT_CONTROLS) and the template; canvas nodes only. */
+@supports (not (-webkit-appearance: -apple-pay-button)) or (contain-intrinsic-size: 1px) {
+  [data-node-id] ::placeholder,
+  [data-node-id]::placeholder {
+    color: color-mix(in oklab, currentcolor 60%, transparent);
+  }
+}

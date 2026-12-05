@@ -66,6 +66,8 @@ import {
   isEmptyTransition,
 } from "@/lib/style-css";
 import { MAX_BLUR_EFFECTS } from "@/lib/page-perf";
+import { GRADIENT_INK_HINT, GRADIENT_INK_WARNING, nodeGradientInkWarns } from "@/lib/gradient-ink";
+import { useProjectsStore } from "@/stores/projects-store";
 import { useEditorStore } from "@/stores/editor-store";
 import { cn } from "@/lib/utils";
 
@@ -825,6 +827,46 @@ export function GradientEditor({
 }
 
 export const GradientSubGroup = keyedBy("node", GradientSubGroupInner, "GradientSubGroup"); // S16: remounts per node
+
+/**
+ * S21 #3 (S9d leftover (c)): editor warning only, nothing is exported differently. Shown when this surface's saved
+ * (base) gradient background is so wide that the ink the export picks still misses 4.5:1 on some stop. The selector
+ * returns a boolean, so the panel re-renders only when the verdict flips, not on every edit.
+ */
+function useGradientInkWarns(nodeId: string): boolean {
+  return useProjectsStore((s) => !!s.openDocument && nodeGradientInkWarns(s.openDocument, nodeId));
+}
+
+function GradientInkWarning({ nodeId }: { nodeId: string }) {
+  const tr = usePhrase();
+  if (!useGradientInkWarns(nodeId)) return null;
+  // S21.1 (Designer L1/L2): a leading ⚠ (decorative: the meaning is in the text) and amber-800 in light mode.
+  return (
+    <p className="flex gap-1 px-2 pb-1.5 text-[11px] text-amber-800 dark:text-amber-400" role="status" data-ink-warn="gradient">
+      <span aria-hidden="true" className="shrink-0" data-ink-warn-icon>
+        ⚠
+      </span>
+      <span data-ink-warn-text>{tr(GRADIENT_INK_WARNING)}</span>
+    </p>
+  );
+}
+
+/**
+ * S21.1 (Designer (a)): one line under the Colour → background field while the gradient warning is active, pointing
+ * at Effects → ไล่สี. Same predicate; lives in this lazy chunk (StylePanel loads it only for a node with a gradient).
+ */
+export function GradientInkHint({ nodeId }: { nodeId: string }) {
+  const tr = usePhrase();
+  if (!useGradientInkWarns(nodeId)) return null;
+  return (
+    <p className="flex gap-1 text-[11px] text-amber-800 dark:text-amber-400" data-ink-hint="gradient">
+      <span aria-hidden="true" className="shrink-0" data-ink-warn-icon>
+        ⚠
+      </span>
+      <span data-ink-hint-text>{tr(GRADIENT_INK_HINT)}</span>
+    </p>
+  );
+}
 /** Collapsible ไล่สี sub-group used by StylePanel EffectsSection. */
 function GradientSubGroupInner(props: GradientEditorProps) {
   const tr = usePhrase();
@@ -852,6 +894,7 @@ function GradientSubGroupInner(props: GradientEditorProps) {
         />
         {tr("ไล่สี")}
       </button>
+      <GradientInkWarning nodeId={props.nodeId} />
       {open ? (
         <div id={bodyId} className="border-t border-sidebar-border/80 px-2 py-2">
           <GradientEditor {...props} />

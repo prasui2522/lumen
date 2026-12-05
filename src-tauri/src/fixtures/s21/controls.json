@@ -1,0 +1,37 @@
+{
+  "version": 4,
+  "meta": { "title": "s21", "lang": "th" },
+  "root": "root",
+  "nodes": {
+    "root": {
+      "id": "root",
+      "type": "page",
+      "props": { "type": "page", "children": ["name", "pick", "msg", "go"] },
+      "style": { "fontFamily": "\"Courier New\", monospace", "fontSize": 18, "color": "#334155", "padding": 24 }
+    },
+    "name": {
+      "id": "name",
+      "type": "input",
+      "props": { "type": "input", "label": "", "placeholder": "Your name · ชื่อ" },
+      "style": { "width": 320 }
+    },
+    "pick": {
+      "id": "pick",
+      "type": "select",
+      "props": { "type": "select", "value": "One", "options": ["One", "Two"] },
+      "style": { "width": 320 }
+    },
+    "msg": {
+      "id": "msg",
+      "type": "textarea",
+      "props": { "type": "textarea", "label": "", "placeholder": "Your message · ข้อความ" },
+      "style": { "width": 320 }
+    },
+    "go": {
+      "id": "go",
+      "type": "button",
+      "props": { "type": "button", "label": "Send · ส่ง" },
+      "style": {}
+    }
+  }
+}

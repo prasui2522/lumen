@@ -162,6 +162,7 @@ fn build(doc: &PageDocument, opts: &CompileOptions) -> Result<(String, String), 
     c.render(&doc.root, 0, false);
 
     let mut css = String::from(PREFLIGHT);
+    css.push_str(PREFLIGHT_CONTROLS);
     for t in ALL_TYPES {
         if c.used_types.contains(&(t as u8)) {
             css.push_str(&type_rule(t, doc.meta.a13_colors()));
@@ -419,6 +420,16 @@ const PREFLIGHT: &str = "*,::before,::after{box-sizing:border-box;margin:0;paddi
 html{line-height:1.5;-webkit-text-size-adjust:100%}html,body{height:100%}body{margin:0}\
 h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}\
 img{display:block;max-width:100%}";
+
+/// S21 (FOLLOWUPS item 13): the rest of the preflight the canvas renders under that decides how a native control looks:
+/// `input`, `select`, `textarea` and `button` take the page's font (Tailwind: `font`, `letter-spacing`, `color`
+/// inherit) and the placeholder is the text colour at 60% (`::placeholder`). S21.1 (Designer L4): Tailwind's 50% gives
+/// 3.41:1 for the default slate-900 (`#0f172a`) text on white; 60% is the lowest whole percentage at 4.5:1 or more as
+/// Chromium renders it (4.69:1; 59% is 4.49:1). The canvas (`src/index.css`) and the Vite template use the same 60%. Inherit rules only: a control's own
+/// size / weight / line-height still come from its `.t-*` class (later, more specific), and no box or line-box
+/// property is touched.
+const PREFLIGHT_CONTROLS: &str = "button,input,select,textarea{font:inherit;letter-spacing:inherit;color:inherit}\
+::placeholder{opacity:1}@supports (not (-webkit-appearance:-apple-pay-button)) or (contain-intrinsic-size:1px){::placeholder{color:color-mix(in oklab,currentcolor 60%,transparent)}}";
 
 /// node-view.tsx image placeholder (its extras override node styles → 2 classes).
 const IMAGE_PLACEHOLDER_RULE: &str = ".t-image.ph{background-color:#e2e8f0;min-height:120px;\
@@ -4470,3 +4481,7 @@ mod a1fix_tests;
 #[cfg(test)]
 #[path = "compiler_s9b_tests.rs"]
 mod s9b_tests;
+
+#[cfg(test)]
+#[path = "compiler_s21_tests.rs"]
+mod s21_tests;
