@@ -202,15 +202,15 @@ describe("S25 db-export, run for real: slot is mapped in EN, byte-identical in T
   });
 });
 
-describe("S25 pass-through list for S26-B (no row today: shown unchanged, in both languages)", () => {
-  const UNMAPPED = [
-    "รองรับเฉพาะ jpeg, png, gif และ webp", // assets.rs: StylePanel + phase6b image import
-    "ไฟล์นี้สร้างจากข้อมูลหน้า — แก้ที่ผืนผ้าหรือ site.json", // commands.rs write_project_file: code-view announce
+describe("S25 pass-through list, flipped by S26-B (these two now have an English row)", () => {
+  const MAPPED: [string, string][] = [
+    ["รองรับเฉพาะ jpeg, png, gif และ webp", "Only JPEG, PNG, GIF and WebP images are supported"], // assets.rs: StylePanel + phase6b image import
+    ["ไฟล์นี้สร้างจากข้อมูลหน้า — แก้ที่ผืนผ้าหรือ site.json", "This file is generated from page data — edit it on the canvas or in site.json"], // commands.rs write_project_file: code-view announce
   ];
-  for (const u of UNMAPPED) {
+  for (const [u, e] of MAPPED) {
     test(u, () => {
       expect(phraseIpcError("th", u)).toBe(u);
-      expect(phraseIpcError("en", u)).toBe(u);
+      expect(phraseIpcError("en", u)).toBe(e);
     });
   }
 });

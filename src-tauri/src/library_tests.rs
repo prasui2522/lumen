@@ -186,7 +186,7 @@ fn oversized_json_rejected() {
     );
     assert!(big.len() > LIBRARY_JSON_MAX_BYTES);
     let err = library_put(&conn, LIBRARY_KIND_PRESET, "big", "ใหญ่", &big).unwrap_err();
-    assert!(err.contains("exceeds"), "{err}");
+    assert!(err.contains("ใหญ่เกิน"), "{err}");
 }
 
 #[test]
@@ -203,5 +203,65 @@ fn unknown_applies_to_rejected() {
     })
     .to_string();
     let err = validate_preset_json(&bad).unwrap_err();
-    assert!(err.contains("preset shape") || err.contains("wizard"), "{err}");
+    assert!(err.contains("รูปแบบพรีเซ็ต") || err.contains("wizard"), "{err}");
+}
+
+// ---- S26: the library messages are Thai-first; the slot values travel inside the Thai text ----
+
+fn preset_with(patch: serde_json::Value) -> String {
+    let mut v: serde_json::Value = serde_json::from_str(&good_preset("p1")).unwrap();
+    for (k, val) in patch.as_object().unwrap() {
+        v[k] = val.clone();
+    }
+    v.to_string()
+}
+
+#[test]
+fn s26_preset_messages_are_thai_with_json_field_names() {
+    let e = |patch: serde_json::Value| validate_preset_json(&preset_with(patch)).unwrap_err();
+    assert_eq!(e(json!({"states": 5})), "สถานะของพรีเซ็ต (states) ต้องเป็นอ็อบเจกต์");
+    assert_eq!(e(json!({"states": {"wiggle": {}}})), "พรีเซ็ตมีสถานะที่ไม่รู้จัก: wiggle");
+    assert_eq!(e(json!({"states": {"hover": 5}})), "สถานะ hover ของพรีเซ็ตต้องเป็นอ็อบเจกต์");
+    // row 4: the state name is in scope in the loop, so it is in the message
+    assert_eq!(
+        e(json!({"states": {"active": {"width": 100}}})),
+        "สถานะ active ใช้คีย์ width ไม่ได้ (คีย์เลย์เอาต์หรือคีย์ที่ไม่อนุญาต)"
+    );
+    assert_eq!(e(json!({"formatVersion": 2})), "เวอร์ชันรูปแบบพรีเซ็ต (formatVersion) ต้องเป็น 1");
+    assert_eq!(e(json!({"id": ""})), "รหัสพรีเซ็ต (id) ไม่ถูกต้อง");
+    assert_eq!(e(json!({"name": " "})), "ชื่อพรีเซ็ต (name) ไม่ถูกต้อง");
+    assert_eq!(e(json!({"category": "wizard"})), "หมวดของพรีเซ็ต (category) ไม่ถูกต้อง");
+    assert_eq!(e(json!({"appliesTo": []})), "ยังไม่ได้ระบุชนิดองค์ประกอบที่พรีเซ็ตใช้ได้ (appliesTo)");
+    assert_eq!(e(json!({"source": {"kind": "other"}})), "ที่มาของพรีเซ็ต (source.kind) ไม่ถูกต้อง");
+    assert!(e(json!({"appliesTo": ["wizard"]})).starts_with("รูปแบบพรีเซ็ตไม่ถูกต้อง: "));
+    assert!(validate_preset_json("{").unwrap_err().starts_with("อ่าน JSON ของพรีเซ็ตไม่ได้: "));
+}
+
+#[test]
+fn s26_oversize_message_carries_the_real_limit() {
+    let big = format!("{{\"x\":\"{}\"}}", "x".repeat(LIBRARY_JSON_MAX_BYTES));
+    assert_eq!(
+        validate_preset_json(&big).unwrap_err(),
+        format!("ไฟล์ JSON ของพรีเซ็ตใหญ่เกิน {LIBRARY_JSON_MAX_BYTES} ไบต์")
+    );
+    assert_eq!(LIBRARY_JSON_MAX_BYTES, 16384);
+}
+
+#[test]
+fn s26_library_put_messages_are_thai_and_carry_their_slots() {
+    let conn = mem();
+    let ok = good_preset("p1");
+    assert_eq!(library_put(&conn, "wallpaper", "p1", "n", &ok).unwrap_err(), "ไม่รองรับคลังประเภท wallpaper");
+    assert_eq!(library_put(&conn, LIBRARY_KIND_PRESET, " ", "n", &ok).unwrap_err(), "รหัสไม่ถูกต้อง");
+    assert_eq!(library_put(&conn, LIBRARY_KIND_PRESET, "p1", " ", &ok).unwrap_err(), "ชื่อไม่ถูกต้อง");
+    assert_eq!(library_put(&conn, LIBRARY_KIND_PRESET, "other", "n", &ok).unwrap_err(), "รหัสต้องตรงกับรหัสในพรีเซ็ต");
+    for i in 0..LIBRARY_MAX_ROWS {
+        let id = format!("p{i}");
+        library_put(&conn, LIBRARY_KIND_PRESET, &id, "n", &good_preset(&id)).unwrap();
+    }
+    let id = "one-too-many";
+    assert_eq!(
+        library_put(&conn, LIBRARY_KIND_PRESET, id, "n", &good_preset(id)).unwrap_err(),
+        "คลังเต็ม (สูงสุด 200 รายการ) ลบรายการที่ไม่ใช้ก่อนแล้วลองใหม่"
+    );
 }

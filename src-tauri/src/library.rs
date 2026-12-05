@@ -90,18 +90,18 @@ fn reject_layout_in_states(raw: &Value) -> Result<(), String> {
     }
     let obj = states
         .as_object()
-        .ok_or_else(|| "preset.states must be an object".to_string())?;
+        .ok_or_else(|| "สถานะของพรีเซ็ต (states) ต้องเป็นอ็อบเจกต์".to_string())?;
     for (name, style) in obj {
         if !matches!(name.as_str(), "hover" | "active" | "focusVisible") {
-            return Err(format!("preset.states.{name}: unknown state"));
+            return Err(format!("พรีเซ็ตมีสถานะที่ไม่รู้จัก: {name}"));
         }
         let style_obj = style
             .as_object()
-            .ok_or_else(|| format!("preset.states.{name} must be an object"))?;
+            .ok_or_else(|| format!("สถานะ {name} ของพรีเซ็ตต้องเป็นอ็อบเจกต์"))?;
         for key in style_obj.keys() {
             if !STATE_PAINT_KEYS.contains(&key.as_str()) {
                 return Err(format!(
-                    "preset.states.{name}.{key}: layout/disallowed key in states ({key})"
+                    "สถานะ {name} ใช้คีย์ {key} ไม่ได้ (คีย์เลย์เอาต์หรือคีย์ที่ไม่อนุญาต)"
                 ));
             }
         }
@@ -117,34 +117,34 @@ pub fn validate_preset_json(json: &str) -> Result<(), String> {
 fn parse_preset_json(json: &str) -> Result<StylePresetWire, String> {
     if json.len() > LIBRARY_JSON_MAX_BYTES {
         return Err(format!(
-            "preset json exceeds {LIBRARY_JSON_MAX_BYTES} bytes"
+            "ไฟล์ JSON ของพรีเซ็ตใหญ่เกิน {LIBRARY_JSON_MAX_BYTES} ไบต์"
         ));
     }
     let raw: Value =
-        serde_json::from_str(json).map_err(|e| format!("preset json: {e}"))?;
+        serde_json::from_str(json).map_err(|e| format!("อ่าน JSON ของพรีเซ็ตไม่ได้: {e}"))?;
     reject_layout_in_states(&raw)?;
     let wire: StylePresetWire =
-        serde_json::from_value(raw).map_err(|e| format!("preset shape: {e}"))?;
+        serde_json::from_value(raw).map_err(|e| format!("รูปแบบพรีเซ็ตไม่ถูกต้อง: {e}"))?;
     if wire.format_version != 1 {
-        return Err("preset.formatVersion must be 1".into());
+        return Err("เวอร์ชันรูปแบบพรีเซ็ต (formatVersion) ต้องเป็น 1".into());
     }
     if wire.id.trim().is_empty() || wire.id.len() > 64 {
-        return Err("preset.id invalid".into());
+        return Err("รหัสพรีเซ็ต (id) ไม่ถูกต้อง".into());
     }
     if wire.name.trim().is_empty() || wire.name.len() > 80 {
-        return Err("preset.name invalid".into());
+        return Err("ชื่อพรีเซ็ต (name) ไม่ถูกต้อง".into());
     }
     if !matches!(
         wire.category.as_str(),
         "button" | "card" | "surface"
     ) {
-        return Err("preset.category invalid".into());
+        return Err("หมวดของพรีเซ็ต (category) ไม่ถูกต้อง".into());
     }
     if wire.applies_to.is_empty() {
-        return Err("preset.appliesTo empty".into());
+        return Err("ยังไม่ได้ระบุชนิดองค์ประกอบที่พรีเซ็ตใช้ได้ (appliesTo)".into());
     }
     if !matches!(wire.source.kind.as_str(), "original" | "user") {
-        return Err("preset.source.kind invalid".into());
+        return Err("ที่มาของพรีเซ็ต (source.kind) ไม่ถูกต้อง".into());
     }
     Ok(wire)
 }
@@ -183,19 +183,19 @@ pub fn library_put(
     json: &str,
 ) -> Result<LibraryItem, String> {
     if kind != LIBRARY_KIND_PRESET {
-        return Err(format!("unsupported library kind: {kind}"));
+        return Err(format!("ไม่รองรับคลังประเภท {kind}"));
     }
     let id = id.trim();
     let name = name.trim();
     if id.is_empty() || id.len() > 64 {
-        return Err("id invalid".into());
+        return Err("รหัสไม่ถูกต้อง".into());
     }
     if name.is_empty() || name.len() > 80 {
-        return Err("name invalid".into());
+        return Err("ชื่อไม่ถูกต้อง".into());
     }
     let wire = parse_preset_json(json)?;
     if wire.id != id {
-        return Err("id must match preset.id".into());
+        return Err("รหัสต้องตรงกับรหัสในพรีเซ็ต".into());
     }
     // Cap rows: allow update of existing without counting against the limit.
     let existing: Option<String> = conn
@@ -211,7 +211,7 @@ pub fn library_put(
             .query_row("SELECT count(*) FROM library_items", [], |r| r.get(0))
             .map_err(|e| e.to_string())?;
         if count >= LIBRARY_MAX_ROWS {
-            return Err(format!("library full (max {LIBRARY_MAX_ROWS} rows)"));
+            return Err(format!("คลังเต็ม (สูงสุด {LIBRARY_MAX_ROWS} รายการ) ลบรายการที่ไม่ใช้ก่อนแล้วลองใหม่"));
         }
     }
     let created_at = now_unix_ms();

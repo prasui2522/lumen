@@ -124,6 +124,22 @@ const IPC_EN: Record<string, string> = {
     "Options: 1–50 unique values, each 1–63 characters",
   "ยังไม่ได้ตั้งค่าที่เก็บรีลีส (OWNER/REPO) — ดู docs/UPDATER.md":
     "Release repository is not set (OWNER/REPO) — see docs/UPDATER.md",
+  // S26: the Thai-first library.rs messages (Rust returns the Thai; English stays what library.rs used to return).
+  "สถานะของพรีเซ็ต (states) ต้องเป็นอ็อบเจกต์": "preset.states must be an object",
+  "เวอร์ชันรูปแบบพรีเซ็ต (formatVersion) ต้องเป็น 1": "preset.formatVersion must be 1",
+  "รหัสพรีเซ็ต (id) ไม่ถูกต้อง": "preset.id invalid",
+  "ชื่อพรีเซ็ต (name) ไม่ถูกต้อง": "preset.name invalid",
+  "หมวดของพรีเซ็ต (category) ไม่ถูกต้อง": "preset.category invalid",
+  "ยังไม่ได้ระบุชนิดองค์ประกอบที่พรีเซ็ตใช้ได้ (appliesTo)": "preset.appliesTo empty",
+  "ที่มาของพรีเซ็ต (source.kind) ไม่ถูกต้อง": "preset.source.kind invalid",
+  "รหัสไม่ถูกต้อง": "id invalid",
+  "ชื่อไม่ถูกต้อง": "name invalid",
+  "รหัสต้องตรงกับรหัสในพรีเซ็ต": "id must match preset.id",
+  // S26: strings that used to stay Thai in English (assets.rs, commands.rs, sidecar.rs).
+  "รองรับเฉพาะ jpeg, png, gif และ webp": "Only JPEG, PNG, GIF and WebP images are supported",
+  "ไฟล์นี้สร้างจากข้อมูลหน้า — แก้ที่ผืนผ้าหรือ site.json":
+    "This file is generated from page data — edit it on the canvas or in site.json",
+  "mklink /J บอกว่าสำเร็จ แต่ไม่พบโฟลเดอร์ลิงก์": "mklink /J reported success, but the link folder was not found",
 };
 
 const PREFIX_EN: Record<string, string> = {
@@ -189,6 +205,50 @@ export function phraseIpcError(locale: Locale, message: string): string {
   }
   if ((hit = /^คอลัมน์ได้ไม่เกิน (\d+) คอลัมน์$/.exec(m))) {
     return `At most ${hit[1]} columns`;
+  }
+  // S26: Windows node_modules link tails (sidecar.rs link_first_ok / make_junction). All anchored.
+  if ((hit = /^(.+) — เปิด Developer Mode ของ Windows หรือย้ายโปรเจกต์ไปไว้บนไดรฟ์ NTFS แล้วลองใหม่$/.exec(m))) {
+    return `${phraseIpcError(locale, hit[1]!)} — turn on Windows Developer Mode, or move the project to an NTFS drive, then try again`;
+  }
+  if ((hit = /^(สร้าง (?:symlink|junction) ไม่ได้ \(.+\)) และ (สร้าง (?:symlink|junction) ไม่ได้ \(.+\))$/.exec(m))) {
+    return `${phraseIpcError(locale, hit[1]!)} and ${phraseIpcError(locale, hit[2]!)}`;
+  }
+  if ((hit = /^สร้าง (symlink|junction) ไม่ได้ \((.+)\)$/.exec(m))) {
+    return `Could not create a ${hit[1]} (${phraseIpcError(locale, hit[2]!)})`;
+  }
+  if ((hit = /^ชื่อโฟลเดอร์มีอักขระที่ใช้ทำ junction ไม่ได้ \((.+)\)$/.exec(m))) {
+    return `The folder name contains characters that cannot be used for a junction (${hit[1]})`;
+  }
+  if ((hit = /^ใช้ตำแหน่งนี้ทำ junction ไม่ได้ \((.+)\)$/.exec(m))) {
+    return `This location cannot be used for a junction (${hit[1]})`;
+  }
+  if ((hit = /^mklink \/J จบด้วยรหัส (.+)$/.exec(m))) {
+    return `mklink /J exited with code ${hit[1]}`;
+  }
+  // S26: Thai-first library.rs messages that carry a slot (the slot is passed through untouched).
+  if ((hit = /^พรีเซ็ตมีสถานะที่ไม่รู้จัก: (.+)$/.exec(m))) {
+    return `preset.states.${hit[1]}: unknown state`;
+  }
+  if ((hit = /^สถานะ (.+) ของพรีเซ็ตต้องเป็นอ็อบเจกต์$/.exec(m))) {
+    return `preset.states.${hit[1]} must be an object`;
+  }
+  if ((hit = /^สถานะ (.+) ใช้คีย์ (.+) ไม่ได้ \(คีย์เลย์เอาต์หรือคีย์ที่ไม่อนุญาต\)$/.exec(m))) {
+    return `preset.states.${hit[1]}.${hit[2]}: layout/disallowed key in states (${hit[2]})`;
+  }
+  if ((hit = /^ไฟล์ JSON ของพรีเซ็ตใหญ่เกิน (\d+) ไบต์$/.exec(m))) {
+    return `preset json exceeds ${hit[1]} bytes`;
+  }
+  if ((hit = /^อ่าน JSON ของพรีเซ็ตไม่ได้: (.+)$/.exec(m))) {
+    return `preset json: ${hit[1]}`;
+  }
+  if ((hit = /^รูปแบบพรีเซ็ตไม่ถูกต้อง: (.+)$/.exec(m))) {
+    return `preset shape: ${hit[1]}`;
+  }
+  if ((hit = /^ไม่รองรับคลังประเภท (.+)$/.exec(m))) {
+    return `unsupported library kind: ${hit[1]}`;
+  }
+  if ((hit = /^คลังเต็ม \(สูงสุด (\d+) รายการ\) ลบรายการที่ไม่ใช้ก่อนแล้วลองใหม่$/.exec(m))) {
+    return `library full (max ${hit[1]} rows), remove unused items and try again`;
   }
   if ((hit = /^(.+): (.+)$/.exec(m))) {
     const left = hit[1]!;
