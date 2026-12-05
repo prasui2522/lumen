@@ -22,6 +22,7 @@ import { useEditorStore } from "@/stores/editor-store";
 import { DeviceStage, type FrameSource } from "@/components/editor/preview/DeviceStage";
 import { phrase, usePhrase } from "@/lib/phrases";
 import { peekLocale } from "@/lib/locale";
+import { toastIpcError } from "@/lib/ipc-error-i18n";
 
 function errMessage(e: unknown): string {
   if (typeof e === "string") return e;
@@ -224,7 +225,7 @@ export function PreviewStage() {
         <p className="text-sm font-medium text-destructive">{p("สร้างตัวอย่างไม่ได้")}</p>
         {previewError ? (
           <p className="max-w-md truncate text-center text-xs text-muted-foreground">
-            {previewError}
+            {toastIpcError(previewError)}
           </p>
         ) : null}
         <Button type="button" variant="outline" size="sm" onClick={retry}>

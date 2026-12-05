@@ -39,6 +39,7 @@ import {
 import { siteJsonComplete } from "@/lib/site-json-hint";
 import { themedSpecs } from "@/lib/code-view-colors";
 import { peekLocale } from "@/lib/locale";
+import { toastIpcError } from "@/lib/ipc-error-i18n";
 import { phrase, usePhrase } from "@/lib/phrases";
 import { text as messageText, useT } from "@/lib/messages";
 import { useProjectsStore } from "@/stores/projects-store";
@@ -234,8 +235,8 @@ export function CodeView() {
       const raw = e instanceof Error ? e.message : String(e);
       const msg =
         raw.startsWith("JSON") || raw.includes("เอกสารไม่ถูกต้อง") || raw.includes("Invalid")
-          ? raw
-          : `${phrase(peekLocale(), "JSON ไม่ถูกต้อง")}: ${raw}`;
+          ? toastIpcError(raw)
+          : `${phrase(peekLocale(), "JSON ไม่ถูกต้อง")}: ${toastIpcError(raw)}`;
       setJsonError(msg);
       return msg;
     }
@@ -253,7 +254,7 @@ export function CodeView() {
       const path = entry?.path;
       if (!path) return;
       if (path === DEFAULT_FILE) void commitText(text);
-      else void writeTemplate(path, text).catch((e: unknown) => announce(e instanceof Error ? e.message : String(e)));
+      else void writeTemplate(path, text).catch((e: unknown) => announce(toastIpcError(e instanceof Error ? e.message : String(e))));
     }, SITE_JSON_DEBOUNCE_MS);
   };
 
@@ -398,7 +399,7 @@ export function CodeView() {
         return;
       }
       void invoke("open_export_folder", { destPath: path }).catch((e: unknown) => {
-        announce(e instanceof Error ? e.message : String(e));
+        announce(toastIpcError(e instanceof Error ? e.message : String(e)));
       });
     });
   };
@@ -425,7 +426,7 @@ export function CodeView() {
         ) : null}
         {error ? (
           <p className="px-2 py-3 text-destructive" role="alert">
-            {error}
+            {toastIpcError(error)}
           </p>
         ) : null}
         {(files ?? []).map((f) => (

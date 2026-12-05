@@ -31,6 +31,7 @@ import { titleBlurShouldSave } from "@/lib/project-title";
 import { evaluatePagePerf } from "@/lib/page-perf-watch";
 import { useSidecarSession } from "@/lib/preview-sidecar";
 import { usePhrase } from "@/lib/phrases";
+import { toastIpcError } from "@/lib/ipc-error-i18n";
 import { useT } from "@/lib/messages";
 
 function errMessage(e: unknown): string {
@@ -325,7 +326,7 @@ export function EditorPage() {
         );
       }
     } catch (e) {
-      toast.error(tr("ส่งออกไม่สำเร็จ: {message}").replace("{message}", () => errMessage(e)));
+      toast.error(tr("ส่งออกไม่สำเร็จ: {message}").replace("{message}", () => toastIpcError(errMessage(e))));
     } finally {
       setExporting(false);
     }
@@ -374,7 +375,7 @@ export function EditorPage() {
         onOpenSite={() => {
           if (!openId) return;
           void invoke("open_project_folder", { projectId: openId }).catch((e: unknown) =>
-            toast.error(errMessage(e)),
+            toast.error(toastIpcError(errMessage(e))),
           );
         }}
         exporting={exporting}

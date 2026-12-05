@@ -18,6 +18,7 @@ import { useKindLabel } from "@/lib/kind-label";
 import { useDisplayLayerLabel } from "@/lib/layer-display";
 import { phrase, usePhrase, usePhraseUnit } from "@/lib/phrases";
 import { useLocale } from "@/lib/locale";
+import { toastIpcError } from "@/lib/ipc-error-i18n";
 import {
   FONT_PRESETS,
   STYLE_SECTIONS,
@@ -672,8 +673,8 @@ function SuggestionsLinesRowInner({
 }
 
 function errText(e: unknown, fallback: string): string {
-  if (typeof e === "string" && e.trim()) return e;
-  if (e instanceof Error && e.message.trim()) return e.message;
+  if (typeof e === "string" && e.trim()) return toastIpcError(e);
+  if (e instanceof Error && e.message.trim()) return toastIpcError(e.message);
   return fallback;
 }
 

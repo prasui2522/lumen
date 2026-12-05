@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { parsePageMarker, resolvePageMarker } from "@/lib/preview-links";
 import { followPreviewRoute } from "@/lib/preview-page-nav";
 import { usePhrase } from "@/lib/phrases";
+import { toastIpcError } from "@/lib/ipc-error-i18n";
 import { ensurePages, openPageIdOf, switchToPage } from "@/lib/project-pages";
 import { useEditorStore } from "@/stores/editor-store";
 import { useProjectsStore } from "@/stores/projects-store";
@@ -440,7 +441,7 @@ export function DeviceStage({ source }: { source: FrameSource }) {
                             ]);
                             const opened = await ensureTestDbOpen();
                             if (!opened.ok) {
-                              toast.error(opened.error ?? tr("บันทึกไม่สำเร็จ"));
+                              toast.error(opened.error != null ? toastIpcError(opened.error) : tr("บันทึกไม่สำเร็จ"));
                               return;
                             }
                             const r = await handlePreviewDbSubmit(doc.nodes, opened.model, {
@@ -448,7 +449,7 @@ export function DeviceStage({ source }: { source: FrameSource }) {
                               ...msg,
                             });
                             if (r.ok) toast.success(tr("บันทึกแล้ว"));
-                            else toast.error(r.error ?? tr("บันทึกไม่สำเร็จ"));
+                            else toast.error(r.error != null ? toastIpcError(r.error) : tr("บันทึกไม่สำเร็จ"));
                           })();
                         }}
                         onDbQuery={async (msg) => {

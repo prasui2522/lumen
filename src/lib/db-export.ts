@@ -16,6 +16,7 @@ import { useProjectsStore } from "@/stores/projects-store";
 import { lastRestoredFocus } from "./modal";
 import { validateModel } from "./db-validate";
 import { phraseIssue } from "./db-issue-i18n";
+import { toastIpcError } from "./ipc-error-i18n";
 
 /** `<project>-schema.sql`, stem from the `exportFileName` rules. */
 export function sqlExportFileName(projectName: string | null | undefined): string {
@@ -71,7 +72,7 @@ export async function exportSql(
       filters: [{ name: "SQL", extensions: ["sql"] }],
     });
   } catch (e) {
-    deps.toast.error(fill("ส่งออกไม่สำเร็จ: {message}", { message: errMessage(e) }));
+    deps.toast.error(fill("ส่งออกไม่สำเร็จ: {message}", { message: toastIpcError(errMessage(e)) }));
     return { status: "failed" };
   }
   if (!dest) return { status: "cancelled" };
@@ -81,7 +82,7 @@ export async function exportSql(
     deps.toast.success(fill(unsaved ? "ส่งออกแล้ว: {name} (รวมการแก้ไขที่ยังไม่บันทึก)" : "ส่งออกแล้ว: {name}", { name }));
     return { status: "done" };
   } catch (e) {
-    deps.toast.error(fill("ส่งออกไม่สำเร็จ: {message}", { message: errMessage(e) }));
+    deps.toast.error(fill("ส่งออกไม่สำเร็จ: {message}", { message: toastIpcError(errMessage(e)) }));
     return { status: "failed" };
   }
 }

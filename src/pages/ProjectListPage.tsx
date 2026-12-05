@@ -9,6 +9,8 @@ import { Input } from "@/components/ui/input";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useT } from "@/lib/messages";
+import { useLocale } from "@/lib/locale";
+import { phraseIpcError } from "@/lib/ipc-error-i18n";
 import { AppTooltipProvider } from "@/components/ui/tooltip";
 import { ProjectCard, ProjectCardSkeleton } from "@/components/projects/ProjectCard";
 import { ProjectEmptyState } from "@/components/projects/ProjectEmptyState";
@@ -48,6 +50,7 @@ export function ProjectListPage() {
   const [filter, setFilter] = useState("");
   const [importError, setImportError] = useState<string | null>(null);
   const t = useT();
+  const locale = useLocale();
 
   const importFrom = async (kind: "folder" | "zip") => {
     setImportError(null);
@@ -157,7 +160,7 @@ export function ProjectListPage() {
         {importError ? (
           <Alert variant="destructive" className="mb-4">
             <AlertCircle />
-            <AlertDescription>{importError}</AlertDescription>
+            <AlertDescription>{phraseIpcError(locale, importError)}</AlertDescription>
             <AlertAction>
               <Button type="button" variant="ghost" size="xs" onClick={() => setImportError(null)}>
                 {t("close")}
@@ -169,7 +172,7 @@ export function ProjectListPage() {
         {error ? (
           <Alert variant="destructive" className="mb-4">
             <AlertCircle />
-            <AlertDescription>{error}</AlertDescription>
+            <AlertDescription>{phraseIpcError(locale, error)}</AlertDescription>
             <AlertAction>
               <Button type="button" variant="ghost" size="xs" onClick={clearError}>
                 {t("close")}
