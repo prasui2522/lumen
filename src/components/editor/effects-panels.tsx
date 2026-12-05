@@ -66,7 +66,7 @@ import {
   isEmptyTransition,
 } from "@/lib/style-css";
 import { MAX_BLUR_EFFECTS } from "@/lib/page-perf";
-import { GRADIENT_INK_HINT, GRADIENT_INK_WARNING, nodeGradientInkWarns } from "@/lib/gradient-ink";
+import { GRADIENT_BASE_ONLY_NOTE, GRADIENT_INK_HINT, GRADIENT_INK_WARNING, nodeGradientInkWarns, nodeHasOverrideOnlyBackgroundGradient } from "@/lib/gradient-ink";
 import { useProjectsStore } from "@/stores/projects-store";
 import { useEditorStore } from "@/stores/editor-store";
 import { cn } from "@/lib/utils";
@@ -837,6 +837,22 @@ function useGradientInkWarns(nodeId: string): boolean {
   return useProjectsStore((s) => !!s.openDocument && nodeGradientInkWarns(s.openDocument, nodeId));
 }
 
+function useOverrideOnlyGradient(nodeId: string): boolean {
+  return useProjectsStore((s) => !!s.openDocument && nodeHasOverrideOnlyBackgroundGradient(s.openDocument, nodeId));
+}
+
+/** S24: muted one-line note when the background gradient exists only as a breakpoint / state override, so it is
+ * clear why the A13 ink warning stays off (the export's 4.5:1 check uses the base gradient only). */
+function GradientBaseOnlyNote({ nodeId }: { nodeId: string }) {
+  const tr = usePhrase();
+  if (!useOverrideOnlyGradient(nodeId)) return null;
+  return (
+    <p className="px-2 pb-1.5 text-[11px] text-muted-foreground" data-ink-note="base-only">
+      {tr(GRADIENT_BASE_ONLY_NOTE)}
+    </p>
+  );
+}
+
 function GradientInkWarning({ nodeId }: { nodeId: string }) {
   const tr = usePhrase();
   if (!useGradientInkWarns(nodeId)) return null;
@@ -894,6 +910,7 @@ function GradientSubGroupInner(props: GradientEditorProps) {
         />
         {tr("ไล่สี")}
       </button>
+      <GradientBaseOnlyNote nodeId={props.nodeId} />
       <GradientInkWarning nodeId={props.nodeId} />
       {open ? (
         <div id={bodyId} className="border-t border-sidebar-border/80 px-2 py-2">

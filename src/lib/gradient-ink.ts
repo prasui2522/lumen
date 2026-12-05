@@ -12,7 +12,11 @@
  * has ≥ 2 usable stops, in an `a13` project, WARNS when `a13Mark(stops).ink` is not null (the tone's link blue is
  * under 4.5:1 on the worst stop) AND that ink's own worst contrast over all stops is still under 4.5. Stops that
  * cannot be read (a token, a translucent stop over an unknown colour) give no verdict. Breakpoint / state
- * overrides are not looked at (the export ignores them here). The schema has no background-image style, so there
+ * overrides are not looked at (the export ignores them here: `a13_tones` reads `n.style` / the page root's
+ * resolved base style, never `styleBreakpoints` or `states`). Breakpoint and state gradients are still written as
+ * CSS (paint), but they do not change the ink mark or this warning. S24: when a surface has a usable background
+ * gradient only in a breakpoint or state, the lazy editor shows `GRADIENT_BASE_ONLY_NOTE` so it is clear why the
+ * warning stays off. The schema has no background-image style, so there
  * is no image case: `backgroundGradient` is the only full-range background.
  *
  * Lives in the lazy `effects-panels` chunk only (no initial-bundle bytes).
@@ -230,8 +234,33 @@ export function nodeGradientInkWarns(doc: PageDocument, id: string): boolean {
   return false;
 }
 
+
+/**
+ * S24: true when node `id` has no usable base `backgroundGradient` (the export's A13 ink / 4.5:1 check reads only
+ * that: `style.backgroundGradient`, same early-return as `nodeGradientInkWarns`) and has a usable one in a
+ * breakpoint (`styleBreakpoints`) or a state (`states`). Usable = at least two stops the checker can read.
+ * A text-gradient-only override is not this case: the ink check does not look at `textGradient`.
+ */
+export function nodeHasOverrideOnlyBackgroundGradient(doc: PageDocument, id: string): boolean {
+  const n = doc.nodes[id];
+  if (!n) return false;
+  if (usableStops(n.style?.backgroundGradient).length >= 2) return false;
+  for (const bp of Object.values(n.styleBreakpoints ?? {})) {
+    if (usableStops(bp?.backgroundGradient).length >= 2) return true;
+  }
+  for (const st of Object.values(n.states ?? {})) {
+    if (usableStops(st?.backgroundGradient).length >= 2) return true;
+  }
+  return false;
+}
+
 /** The warning copy, Thai-first. It is also the key of the English phrase in `phrases.ts` (a test keeps them in step). */
 export const GRADIENT_INK_WARNING = "ไล่สีนี้กว้างเกินไป ไม่มีสีอักษรใดอ่านชัด (4.5:1) ได้ทุกจุด ลิงก์อาจอ่านยาก ลองลดช่วงสีให้แคบลง";
 
 /** S21.1: the one-line pointer under the Colour → background field while the warning is active (key of its EN phrase). */
 export const GRADIENT_INK_HINT = "ไล่สีกว้างเกินไป ดูที่เอฟเฟกต์ → ไล่สี";
+
+/** S24: muted one-line note in the lazy gradient editor when the background gradient exists only as a breakpoint
+ * or state override. The export's 4.5:1 text-colour check uses the base gradient only (see above). Thai-first;
+ * also the key of the English phrase in `phrases.ts`. */
+export const GRADIENT_BASE_ONLY_NOTE = "ไล่สีนี้ตั้งเฉพาะขนาดจอหรือสถานะ จึงไม่ถูกตรวจสีอักษร";

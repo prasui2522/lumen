@@ -658,6 +658,7 @@ const EN: Record<string, string> = {
   "ไล่สีนี้กว้างเกินไป ไม่มีสีอักษรใดอ่านชัด (4.5:1) ได้ทุกจุด ลิงก์อาจอ่านยาก ลองลดช่วงสีให้แคบลง":
     "Gradient range is wide: no single text colour reaches 4.5:1 on every stop, so links may be unclear. Narrow the range.",
   "ไล่สีกว้างเกินไป ดูที่เอฟเฟกต์ → ไล่สี": "Gradient too wide, see Effects → Gradient",
+  "ไล่สีนี้ตั้งเฉพาะขนาดจอหรือสถานะ จึงไม่ถูกตรวจสีอักษร": "Set only for a breakpoint or state, so text colour isn't checked.",
   "เพิ่มไล่สี": "Add gradient",
   "ไล่สีที่ตัวอักษร": "Text gradient",
   "เส้นตรง": "Linear",
